@@ -4,7 +4,7 @@ When a cash-on-delivery parcel can't be delivered, this agent messages the custo
 
 Built for India AI Open, Round 2 (FDE Build). Start with the [discovery note](docs/discovery.md).
 
-> **Status, 21 Dec 2026:** the hosted TMS sandbox has had no DNS record all day, so nothing here has run against it yet. All results below come from our own fake TMS in [`fake-tms/`](fake-tms/server.ts). The AI fallback has only been tested with stubs.
+> **Status, 21 Dec 2026:** the hosted TMS sandbox has had no DNS record all day, so nothing here has run against it yet. We tested against the organisers' public [mock TMS](https://github.com/neeraj0786/dellivery-tms-mock) run locally, and our own fake TMS in [`fake-tms/`](fake-tms/server.ts). The AI fallback has only been tested with stubs.
 
 ## Run it
 You need Node 24 or newer.
@@ -70,10 +70,13 @@ The second call answers after the TMS write is settled. If the TMS takes longer 
 ## Results
 | Check | Result (21 Dec, local rules, no AI) |
 |---|---|
-| Automated tests | 32 of 32 |
+| Automated tests | 35 of 35 |
 | Organiser's sample conversations | 300 of 300 |
 | Our harder conversations | 87 of 87 |
 | Duplicate TMS writes, first response to every write lost | 0 |
+| Organisers' mock, run locally: ten conversations with lost write responses | 10 of 10 |
+| Organisers' mock: full feed at 30 calls a minute, app killed twice during the sync | 2,001 of 2,001 NDRs read |
+| Organisers' mock: app killed after the TMS saved a booking | 1 booking, customer still told |
 | Cost per rescued shipment | about ₹0.68, messages only |
 
 - **These scores flatter us.** We wrote the rules while reading the samples, and wrote the harder set ourselves, adding cases as we found and fixed failures. Expect lower accuracy on real customers.

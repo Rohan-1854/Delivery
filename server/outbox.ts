@@ -31,7 +31,8 @@ export class Outbox {
   constructor(store: Store, tenants: Tenants) {
     this.store = store; this.tenants = tenants;
     // A crash mid-send leaves "sending". We cannot know if the TMS applied it; retrying with the same key is safe.
-    store.db.run("UPDATE outbox SET status = 'pending', next_at = 0 WHERE status = 'sending'");
+    // The request that was going to answer the customer died with the old process, so the queue has to tell them.
+    store.db.run("UPDATE outbox SET status = 'pending', next_at = 0, notify = 1 WHERE status IN ('pending','sending')");
   }
 
   /** Returns null when a live write of this kind already exists. The database enforces this, not just this check. */

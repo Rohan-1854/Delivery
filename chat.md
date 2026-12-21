@@ -44,3 +44,10 @@ A running record of what we discuss, decide, and still need to answer.
 1. Deploy to Render.
 2. Run `eval/sandbox.ts` once the sandbox is back.
 3. Run the eval with the AI fallback.
+
+## 2026-12-21: Tested against the organisers' mock TMS, run locally
+
+- All ten check conversations passed with lost write responses switched on.
+- The full 2,001-delivery feed synced at the real rate limit, with the app killed twice partway through.
+- **Bug found and fixed:** after a crash during a booking, the TMS had one booking but the customer never got the confirmation.
+- **Second gap fixed:** a message left unanswered by a restart now goes to the desk.

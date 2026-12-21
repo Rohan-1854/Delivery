@@ -25,6 +25,11 @@ export class Engine {
   constructor(cfg: Config, store: Store, tenants: Tenants, outbox: Outbox, llm: LlmReader | null) {
     this.cfg = cfg; this.store = store; this.tenants = tenants; this.outbox = outbox; this.llm = llm;
     outbox.onSettled = (row, result) => { void this.exclusive(row.conv_id, async () => this.tellSettled(row, result)); };
+    // Messages that arrived just before a restart and were never answered. A person picks these up, unless a queued write will answer.
+    for (const c of store.db.all<Conversation>(`SELECT * FROM conversations c WHERE state IN ('open','confirm') AND mode = 'agent' AND needs_ops IS NULL
+      AND last_in_at > coalesce(last_out_at, 0) AND NOT EXISTS (SELECT 1 FROM outbox o WHERE o.conv_id = c.id AND o.status IN ('pending','sending'))`)) {
+      this.toOps(c, 'Not answered because of a restart');
+    }
   }
 
   /** One thing at a time per conversation, so a double-tap or an ops takeover cannot interleave with a reply. */
@@ -444,8 +449,16 @@ export class Engine {
     const t = say(c.lang, this.store.brand(c.brand).tone === 'formal');
     if (row.action === 'opt-out') return;
     let text: string;
-    if (result.status === 'done') text = this.recordDone(c, row, result.shipment, t);
-    else {
+    if (result.status === 'done') {
+      text = this.recordDone(c, row, result.shipment, t);
+      const more = this.outbox.live(c.tenant, c.ndr_id).some((r) => r.status !== 'done' || r.action === 'reattempt' || r.action === 'rto');
+      if (!more && c.mode === 'agent') {
+        const mem = JSON.parse(c.memory) as Memory;
+        mem.fixingAddress = false; mem.prepaid = false; mem.expecting = 'slot';
+        this.store.update(c.id, { memory: JSON.stringify(mem) });
+        text = [text, t.askWhen()].filter(Boolean).join('\n');
+      }
+    } else {
       const mem = JSON.parse(c.memory) as Memory;
       text = this.explainReject({ c, mem, t } as Turn, row, result.code);
       this.store.update(c.id, { memory: JSON.stringify(mem) });

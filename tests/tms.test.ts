@@ -70,6 +70,44 @@ test('a crash after the TMS applied the write does not book twice', async () => 
   fs.rmSync(dir, { recursive: true });
 });
 
+/** Stops the server at a chosen moment and starts a new one on the same database. */
+async function crash(change: string, turns: string[], over: object = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ndr-'));
+  const w = await world({ cfg: { dbPath: path.join(dir, 'a.db') } });
+  const c = await w.chat(over);
+  for (const t of turns) await c.say(t);
+  for (const sql of change.split(';').filter((x) => x.trim())) w.db.run(sql);
+  await w.app.close(); w.db.close();
+  const again = buildApp(w.cfg, { now: () => MONDAY, llm: null });
+  await again.outbox.drain();
+  await new Promise((r) => setImmediate(r));
+  const last = again.db.get<{ sender: string; text: string }>('SELECT sender, text FROM messages ORDER BY id DESC LIMIT 1')!;
+  const conv = again.store.conversation(c.id)!;
+  await again.app.close(); again.db.close(); await w.tms.stop();
+  fs.rmSync(dir, { recursive: true });
+  return { writes: c.writes(), last, conv };
+}
+const LOSE_REPLY = "DELETE FROM messages WHERE id = (SELECT max(id) FROM messages); UPDATE outbox SET status = 'sending', response = NULL;";
+
+test('after a crash mid-write, the customer still gets the confirmation', async () => {
+  const r = await crash(`${LOSE_REPLY} UPDATE conversations SET state = 'confirm', outcome = NULL`, ['tomorrow evening', 'yes']);
+  assert.equal(r.writes.length, 1);
+  assert.equal(r.last.sender, 'agent');
+  assert.match(r.last.text, /Done\. We will come on Tuesday, 22 December, evening/);
+  assert.equal(r.conv.state, 'done');
+});
+
+test('after a crash mid-address-update, the customer is still offered a slot', async () => {
+  const r = await crash(`${LOSE_REPLY} UPDATE conversations SET outcome = NULL`, ['Flat 302, Shanti Apartments, near SBI ATM, 400021', 'yes'], { reason_code: 'ADDRESS_ISSUE' });
+  assert.equal(r.writes.length, 1);
+  assert.match(r.last.text, /address is updated[\s\S]*Which day and time/);
+});
+
+test('a message left unanswered by a crash goes to the desk', async () => {
+  const r = await crash("DELETE FROM messages WHERE id = (SELECT max(id) FROM messages); UPDATE conversations SET last_in_at = last_out_at + 1", ['tomorrow']);
+  assert.equal(r.conv.needs_ops, 'Not answered because of a restart');
+});
+
 test('even a lost database cannot move an existing booking', async () => {
   const w = await world();
   const c = await w.chat();
