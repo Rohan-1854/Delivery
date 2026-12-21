@@ -6,12 +6,13 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { assign, heading, HUB, LAKE, lane, LINES, LOTS, mood, onHub, onLake, ROADS, toRoad, type P, type TownRow } from './layout.ts';
-import { REASONS } from '../api.ts';
+import { script, seconds, type Facts, type Scene, type SceneName } from './script.ts';
+import { Voice } from './voice.ts';
 import { Life, person, rickshaw, STALL, stride } from './life.ts';
 import { depot, glow, grain, hash, house, lampPost, mesh, parcel, pin, random, ribbon, solid, storeys, tree, van } from './models.ts';
 
-export interface Facts { contacted: number; rescued: number; needsOps: number }
-interface Shot { secs: number; caption: string; run: (u: number, eye: THREE.Vector3, look: THREE.Vector3) => void }
+type Move = (u: number, eye: THREE.Vector3, look: THREE.Vector3) => void;
+interface Shot extends Scene { secs: number; run: Move }
 export interface Insets { left: number; right: number; top: number; bottom: number }
 interface House { row: TownRow; lot: number; root: THREE.Group; panes: THREE.MeshStandardMaterial; pin: THREE.Sprite; light: THREE.SpriteMaterial; hit: THREE.Mesh; height: number; front: number; door: number; born: number; lit: number }
 interface Van { model: ReturnType<typeof van>; path: P[]; line: number; d: number; speed: number; cruise: number; stopAt: number; wait: number; oneTrip: boolean; to?: House; hold: number; onStop?: () => void }
@@ -69,8 +70,10 @@ export class Town {
   private chase: Van | null = null;
   private film = false;
   private shot = '';
-  private tour: { shots: Shot[]; i: number; t: number } | null = null;
+  private tour: { shots: Shot[]; i: number; t: number; rest: number } | null = null;
   private life!: Life;
+  private readonly voice = new Voice();
+  private online = false;
   private acts: ((dt: number) => boolean)[] = [];
   private composer!: EffectComposer;
   private glowing = true;
@@ -159,7 +162,7 @@ export class Town {
 
   /** Ends the film early. The van still finishes its trip. */
   skip() { this.onCaption(''); this.endChase(); }
-  private endChase() { this.chase = null; this.tour = null; if (this.film) this.setFilm(false); }
+  private endChase() { this.chase = null; this.tour = null; this.voice.stop(); if (this.film) this.setFilm(false); }
   private setFilm(on: boolean) { this.film = on; this.onFilm(on); this.resize(); }
 
   /** A flight over the town with the live numbers, for showing it to people. */
@@ -167,20 +170,27 @@ export class Town {
     if (this.still) return;
     this.endChase(); this.selected = null;
     const all = [...this.houses.values()], mix = (a: number[], b: number[]) => (u: number, v: THREE.Vector3) => v.set(a[0]! + (b[0]! - a[0]!) * u, a[1]! + (b[1]! - a[1]!) * u, a[2]! + (b[2]! - a[2]!) * u);
-    const glide = (secs: number, caption: string, e: [number[], number[]], l: [number[], number[]]): Shot => { const p = mix(...e), q = mix(...l); return { secs, caption, run: (u, eye, look) => { p(u, eye); q(u, look); } }; };
-    const around = (h: House, secs: number, caption: string): Shot => { const p = h.root.position, base = this.angle(p, 19); return { secs, caption, run: (u, eye, look) => { const a = base - 0.35 + u * 0.7, d = 19 - u * 3; eye.set(p.x + Math.sin(a) * d, 10.5 - u * 1.5, p.z + Math.cos(a) * d); look.set(p.x, 2, p.z); } }; };
+    const glide = (e: [number[], number[]], l: [number[], number[]]): Move => { const p = mix(...e), q = mix(...l); return (u, eye, look) => { p(u, eye); q(u, look); }; };
+    const around = (h: House): Move => { const p = h.root.position, base = this.angle(p, 19); return (u, eye, look) => { const a = base - 0.4 + u * 0.8, d = 19 - u * 3; eye.set(p.x + Math.sin(a) * d, 10.5 - u * 1.5, p.z + Math.cos(a) * d); look.set(p.x, 2, p.z); }; };
     const count = LINES.map((_, i) => all.filter((h) => LOTS[h.lot]!.line === i).length), busy = count.indexOf(Math.max(...count)), road = ROADS[busy]!;
-    const desk = all.find((h) => h.row.kind === 'desk'), lit = all.find((h) => h.row.kind === 'booked');
-    const shots = [
-      glide(5, `${f.contacted} failed deliveries. One town.`, [[7, 3.2, 24], [2, 25, 56]], [[0, 3, 0], [0, 1, -3]]),
-      glide(4.6, 'Every road is a reason a delivery failed', [[-19.5, 3, -23.5], [-15.2, 2, -20.4]], [[STALL.x, 1.3, STALL.z], [STALL.x, 1.2, STALL.z]]),
-      { secs: 5.4, caption: `The busiest road: ${(REASONS[LINES[busy]!.reason] ?? '').toLowerCase()}`, run: (u: number, eye: THREE.Vector3, look: THREE.Vector3) => { const at = (k: number) => { const i = Math.max(0, Math.min(road.length - 1.01, k)), n = Math.floor(i), a = road[n]!, b = road[n + 1]!; return [a.x + (b.x - a.x) * (i - n), a.z + (b.z - a.z) * (i - n)] as const; }; const k = 100 - u * 46, [x, z] = at(k), [q, s] = at(k - 24); eye.set(x, 6.6 - u * 0.6, z); look.set(q, 1.6, s); } },
-      ...(desk ? [around(desk, 4.6, f.needsOps ? `${f.needsOps} need a person. ${desk.row.name}: ${desk.row.note.toLowerCase()}` : `${desk.row.name} is with the desk`)] : []),
-      ...(lit ? [around(lit, 4.6, 'Lights on: the next visit is booked')] : []),
-      glide(6, `${f.rescued} of ${f.contacted} rescued so far`, [[-24, 9, 30], [4, 33, 66]], [[0, 2, 0], [0, 0, -4]]),
-    ];
-    this.tour = { shots, i: 0, t: 0 }; this.setFilm(true); this.onCaption(shots[0]!.caption); this.wake();
+    const house = (kind: TownRow['kind'], other: Move) => { const h = all.find((q) => q.row.kind === kind); return h ? around(h) : other; };
+    const high = glide([[34, 20, 30], [18, 26, 44]], [[2, 0, 0], [0, 0, -2]]);
+    const moves: Record<SceneName, Move> = {
+      town: glide([[7, 3.2, 24], [2, 25, 56]], [[0, 3, 0], [0, 1, -3]]),
+      roads: glide([[-34, 30, 26], [6, 36, 40]], [[-4, 0, -4], [2, 0, -4]]),
+      busiest: (u, eye, look) => { const at = (k: number) => { const i = Math.max(0, Math.min(road.length - 1.01, k)), n = Math.floor(i), a = road[n]!, b = road[n + 1]!; return [a.x + (b.x - a.x) * (i - n), a.z + (b.z - a.z) * (i - n)] as const; }; const k = 100 - u * 46, [x, z] = at(k), [q, s] = at(k - 24); eye.set(x, 6.6 - u * 0.6, z); look.set(q, 1.6, s); },
+      agent: glide([[10, 7, 25], [-7, 5, 21]], [[0, 2.4, 3], [0, 2.4, 3]]),
+      reply: house('waiting', high), booked: house('booked', high), desk: house('desk', high),
+      safety: glide([[-19.5, 3, -23.5], [-15.2, 2, -20.4]], [[STALL.x, 1.3, STALL.z], [STALL.x, 1.2, STALL.z]]),
+      end: glide([[-24, 9, 30], [4, 33, 66]], [[0, 2, 0], [0, 0, -4]]),
+    };
+    const shots = script(f, { reason: LINES[busy]!.reason, count: count[busy]! }).map((s) => ({ ...s, secs: seconds(s.say), run: moves[s.name] }));
+    this.online = f.demo === true; // real totals are only read by a voice on this computer
+    this.tour = { shots, i: 0, t: 0, rest: 0 }; this.setFilm(true); this.tell(); this.wake();
   }
+  private tell() { const s = this.tour!.shots[this.tour!.i]!; this.onCaption(`${s.title}\n${s.say}`); this.voice.say(s.say, this.online); }
+  /** Turns the tour's voice on or off. The words stay on screen either way. */
+  setVoice(on: boolean) { this.voice.on = on; if (!on) this.voice.stop(); }
 
   /** The parcel is dropped at the gate, the door opens, and the customer comes out, waves and takes it in. */
   private drop(h: House) {
@@ -489,9 +499,12 @@ export class Town {
     const g = this.tour;
     if (!g) return;
     g.t += dt;
-    if (g.t < g.shots[g.i]!.secs) return;
-    g.t = 0; g.i++;
-    if (g.i < g.shots.length) this.onCaption(g.shots[g.i]!.caption);
+    // The voice sets the pace. Without one, each scene lasts about as long as reading it.
+    const { secs } = g.shots[g.i]!, voice = this.voice.state;
+    if (voice === 'done') g.rest += dt;
+    if (voice === 'done' ? g.rest < 0.6 : g.t < (voice === 'busy' ? secs * 1.6 + 4 : secs)) return;
+    g.t = 0; g.rest = 0; g.i++;
+    if (g.i < g.shots.length) this.tell();
     else { this.onCaption(''); this.endChase(); }
   }
 
@@ -565,6 +578,7 @@ export class Town {
   private leave = () => { this.hover = null; this.draw(); };
 
   dispose() {
+    this.voice.stop();
     this.gone = true; cancelAnimationFrame(this.frame); this.watch.disconnect();
     document.removeEventListener('visibilitychange', this.wake); removeEventListener('pointerup', this.up);
     this.scene.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });

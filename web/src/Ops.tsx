@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ago, api, ApiError, LANG_NAMES, OUTCOMES, REASONS, time, when } from './api.ts';
 import { LINES, type Kind, type TownRow } from './town/layout.ts';
-import type { Facts, Town } from './town/Town.ts';
+import type { Facts } from './town/script.ts';
+import type { Town } from './town/Town.ts';
 import { TownView } from './town/TownView.tsx';
 
 interface Metrics {
@@ -40,6 +41,8 @@ export function Ops() {
   const [line, setLine] = useState('');
   const [rows, setRows] = useState<TownRow[]>([]);
   const [film, setFilm] = useState(false);
+  const [touring, setTouring] = useState(false);
+  const [voice, setVoice] = useState(true);
   const town = useRef<Town | null>(null);
   useEffect(() => {
     if (!film) return;
@@ -52,7 +55,8 @@ export function Ops() {
     <div className={`stage ${open ? 'open' : ''} ${film ? 'film' : ''}`}>
       <TownView town={town} rows={rows} selected={open} line={line} entered={signedIn === true} onPick={setOpen} onFilm={setFilm} />
       {film && <button className="skip" autoFocus onClick={() => town.current?.skip()}>Skip</button>}
-      {signedIn && <Desk open={open} setOpen={setOpen} onRows={setRows} onLine={setLine} onPlay={(id) => town.current?.rescue(id)} onTour={(f) => { setOpen(null); town.current?.play(f); }} onSignedOut={signOut} />}
+      {film && touring && <button className="skip voice" onClick={() => { town.current?.setVoice(!voice); setVoice(!voice); }}>{voice ? 'Turn voice off' : 'Turn voice on'}</button>}
+      {signedIn && <Desk open={open} setOpen={setOpen} onRows={setRows} onLine={setLine} onPlay={(id) => { setTouring(false); town.current?.rescue(id); }} onTour={(f) => { setOpen(null); setTouring(true); town.current?.play(f); }} onSignedOut={signOut} />}
       {signedIn === false && <Login onDone={() => setSignedIn(true)} />}
     </div>
   );

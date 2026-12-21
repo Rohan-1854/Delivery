@@ -87,3 +87,9 @@ A running record of what we discuss, decide, and still need to answer.
 - Last check: types clean, 41 of 41 tests, 300 of 300 samples, 87 of 87 harder conversations, 0 duplicate writes.
 - The live site is healthy and its console data needs a password. No keys or passwords were found in the repo.
 - Still open: the hosted sandbox was unreachable again, so the live run against it (`eval/sandbox.ts`) is waiting on the organisers.
+
+## 2026-12-21: The town tour speaks
+
+- **Town tour** now explains the whole project aloud in nine scenes, with subtitles and a mute button. It lasts about a minute and a half. Script: `docs/tour-script.md`.
+- Decision: use the browser's free built-in speech. The script holds totals only, and outside demo mode only voices on the computer are used, so no customer data leaves.
+- Heard end to end in Chrome on Windows. Other browsers were not tried.

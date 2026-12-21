@@ -34,7 +34,9 @@ a { color: var(--brand); font-weight: 600; }
 .stage::before, .stage::after { content: ""; position: absolute; z-index: 2; left: 0; right: 0; height: 9vh; background: #060b10; transition: transform .7s var(--out); pointer-events: none; }
 .stage::before { top: 0; transform: translateY(-101%); } .stage::after { bottom: 0; transform: translateY(101%); } .stage.film::before, .stage.film::after { transform: none; }
 .town::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 58%, rgb(6 14 24 / .34)); }
-.film .caption, .film.stage.open .caption { top: auto; bottom: calc(9vh + 26px); left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: 90vw; font-size: clamp(1.15rem, 2.3vw, 2rem); font-weight: 700; letter-spacing: -.01em; padding: 12px 24px; }
+.film .caption, .film.stage.open .caption { top: auto; bottom: calc(9vh + 26px); left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: min(900px, 92vw); font-size: 1.12rem; font-weight: 500; line-height: 1.45; white-space: pre-line; text-wrap: pretty; padding: 12px 24px; }
+.film .caption::first-line { font-size: clamp(1.2rem, 2.1vw, 1.8rem); font-weight: 750; }
+.skip.voice { right: 96px; }
 .skip { position: absolute; z-index: 4; right: 20px; top: calc(9vh + 16px); min-height: 44px; box-shadow: var(--lift); }
 
 .login { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }

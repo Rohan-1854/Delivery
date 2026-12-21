@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { assign, HOUSE_GAP, LINES, LOTS, mood, onHub, onLake, toRoad, type TownRow } from '../web/src/town/layout.ts';
+import { script, seconds } from '../web/src/town/script.ts';
 
 const row = (id: string, reason: string): TownRow => ({ id, name: id, reason, kind: 'waiting', note: '' });
 
@@ -30,3 +31,14 @@ test('a full road leaves out the oldest and never shares a house', () => {
 });
 
 test('sky follows the hour', () => assert.deepEqual([12, 17, 22, 6].map(mood), ['day', 'golden', 'night', 'golden']));
+
+test('the tour script is short, matches the totals and reads well for one or none', () => {
+  const full = script({ contacted: 20, rescued: 8, needsOps: 3, inrPerRescue: 0.91 }, { reason: 'ADDRESS_ISSUE', count: 7 });
+  const text = full.map((s) => s.say).join(' ');
+  assert.match(text, /20 deliveries failed/); assert.match(text, /with 7 customers/); assert.match(text, /3 customers are waiting/); assert.match(text, /8 of 20 deliveries are rescued, at an estimated 91 paise each/);
+  for (const s of full) assert.ok(seconds(s.say) < 15, `${s.name} is too long for one breath`); // Chrome cuts long speech
+  const total = full.reduce((n, s) => n + seconds(s.say), 0);
+  assert.ok(total > 60 && total < 110, `the tour lasts ${total} s`);
+  const quiet = script({ contacted: 1, rescued: 0, needsOps: 0, inrPerRescue: null }, { reason: 'COD_NOT_READY', count: 1 }).map((s) => s.say).join(' ');
+  assert.match(quiet, /1 delivery failed/); assert.match(quiet, /with 1 customer\./); assert.match(quiet, /Nobody is waiting/); assert.doesNotMatch(quiet, /null|estimated/);
+});
