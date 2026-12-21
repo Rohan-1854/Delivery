@@ -57,3 +57,9 @@ A running record of what we discuss, decide, and still need to answer.
 - Live at https://dellivery-ndr-rescue-tx2y.onrender.com. Health, console page, login checks and the test endpoint's error handling work.
 - Not tested live: a full conversation, because the hosted TMS sandbox still does not resolve.
 - Known limits of the free plan: it sleeps after 15 minutes and loses its database when it sleeps or restarts.
+
+## 2026-12-21: Demo mode for the free live app
+
+- Decision: free hosting only for the hackathon. Pay for hosting if the project is accepted.
+- The live console now starts with 20 made-up customers covering every outcome, using a TMS built into the app.
+- The judges' test endpoints are unchanged and still use the hosted sandbox.

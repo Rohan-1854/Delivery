@@ -11,6 +11,9 @@ services:
     envVars:
       - key: EVAL_HOOKS
         value: "true"
+      # Made-up customers for the console. Adding a TMS_API_KEY turns this off.
+      - key: DEMO
+        value: "true"
       - key: APP_SECRET
         generateValue: true
       # Render makes this up. Read it under the service's Environment tab.

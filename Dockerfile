@@ -10,6 +10,7 @@ ENV NODE_ENV=production DB_PATH=/data/ndr.db
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/server ./server
+COPY --from=build /app/fake-tms ./fake-tms
 COPY --from=build /app/web/dist ./web/dist
 COPY package.json ./
 EXPOSE 8080

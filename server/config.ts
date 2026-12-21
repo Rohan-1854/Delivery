@@ -17,6 +17,8 @@ export function loadConfig() {
     tmsUrl: (process.env.TMS_URL || 'https://d1koyi9gmfyw6w.cloudfront.net').replace(/\/$/, ''),
     /** Key for the pilot feed. Without it the app still serves the eval hooks and the console. */
     tmsKey: process.env.TMS_API_KEY || '',
+    /** Shows made-up customers from a TMS inside this app. A real TMS_API_KEY turns it off. */
+    demo: flag('DEMO') && !process.env.TMS_API_KEY,
     /** The TMS allows 30/min. We stay just under it. */
     tmsRpm: num('TMS_RPM', 28),
     /** Share of the budget background polling may use, so customers never queue behind it. */

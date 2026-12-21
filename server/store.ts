@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { Config } from './config.ts';
 import type { Db } from './db.ts';
-import { TmsClient } from './tms/client.ts';
+import { TmsClient, type TmsOptions } from './tms/client.ts';
 import { LANGS, type Action, type Lang, type Ndr, type Outcome } from './types.ts';
 import type { Slot } from './time.ts';
 import type { Expecting } from './nlu/address.ts';
@@ -99,10 +99,11 @@ export class Tenants {
   private readonly cfg: Config;
   constructor(db: Db, cfg: Config) { this.db = db; this.cfg = cfg; this.secret = crypto.scryptSync(cfg.appSecret, 'dellivery-tenant-keys', 32); }
 
-  open(key: string, kind: 'pilot' | 'eval'): string {
+  /** `over` points one key at another TMS. Only demo mode uses it. */
+  open(key: string, kind: 'pilot' | 'eval', over: Partial<TmsOptions> = {}): string {
     const id = sha(key).slice(0, 16);
     if (!this.clients.has(id)) {
-      this.clients.set(id, this.client(key));
+      this.clients.set(id, this.client(key, over));
       this.db.run('INSERT INTO tenants VALUES (?,?,?) ON CONFLICT (id) DO UPDATE SET sealed_key = excluded.sealed_key', id, this.seal(key), kind);
     }
     return id;
@@ -117,8 +118,8 @@ export class Tenants {
     }
     return c;
   }
-  private client(key: string) {
-    return new TmsClient({ baseUrl: this.cfg.tmsUrl, key, rpm: this.cfg.tmsRpm, backgroundRpm: this.cfg.tmsBackgroundRpm });
+  private client(key: string, over: Partial<TmsOptions> = {}) {
+    return new TmsClient({ baseUrl: this.cfg.tmsUrl, key, rpm: this.cfg.tmsRpm, backgroundRpm: this.cfg.tmsBackgroundRpm, ...over });
   }
   private seal(text: string) {
     const iv = crypto.randomBytes(12);

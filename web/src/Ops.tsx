@@ -6,6 +6,7 @@ interface Metrics {
   needsOps: number; withOps: number; medianResolveMs: number | null; unsentWrites: number; llmInr: number; llmCalls: number; messagingInr: number;
   inrPerRescue: number | null; byReason: { reason: string; contacted: number; rescued: number }[]; knownNdrs: number;
   feed: { lastSync: number; lastError: string; openInTms: number } | null;
+  demo: boolean;
 }
 interface Row {
   id: string; awb: string; brand: string; reason: string; lang: string; state: string; mode: string; outcome: string | null; needs_ops: string | null;
@@ -86,6 +87,7 @@ function Desk({ onSignedOut }: { onSignedOut: () => void }) {
     <div className="desk">
       <header className="top">
         <h1>NDR desk</h1>
+        {m?.demo && <p className="demo">Demo data: these customers are made up</p>}
         <p className={m?.feed?.lastError ? 'feed bad' : 'feed'}>
           {!m ? '' : !m.feed ? 'TMS feed not connected' : m.feed.lastError ? `TMS problem: ${m.feed.lastError}` : m.feed.lastSync ? `TMS synced ${ago(m.feed.lastSync)} · ${m.feed.openInTms.toLocaleString('en-IN')} open` : 'Reading the TMS feed…'}
           {!!m?.unsentWrites && ` · Updates waiting for the TMS: ${m.unsentWrites}`}

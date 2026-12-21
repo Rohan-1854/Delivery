@@ -11,19 +11,19 @@ import { Outbox } from './outbox.ts';
 import { maskDigits } from './pii.ts';
 import { Poller } from './poller.ts';
 import { ALL_ACTIONS, Store, Tenants, type BrandConfig, type Conversation } from './store.ts';
-import { TmsError } from './tms/client.ts';
+import { TmsError, type TmsOptions } from './tms/client.ts';
 import { LANGS, type Action, type Lang, type TmsShipment } from './types.ts';
 
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const same = (a: string, b: string) => crypto.timingSafeEqual(crypto.createHash('sha256').update(a).digest(), crypto.createHash('sha256').update(b).digest());
 
-export function buildApp(cfg: Config, deps: { now?: () => number; llm?: LlmReader | null } = {}) {
+export function buildApp(cfg: Config, deps: { now?: () => number; llm?: LlmReader | null; pilotTms?: Partial<TmsOptions> } = {}) {
   const db = new Db(cfg.dbPath);
   const store = new Store(db, deps.now);
   const tenants = new Tenants(db, cfg);
   const outbox = new Outbox(store, tenants);
   const engine = new Engine(cfg, store, tenants, outbox, deps.llm === undefined ? createLlmReader(cfg) : deps.llm);
-  const pilot = cfg.tmsKey ? tenants.open(cfg.tmsKey, 'pilot') : null;
+  const pilot = cfg.tmsKey ? tenants.open(cfg.tmsKey, 'pilot', deps.pilotTms) : null;
   const poller = pilot ? new Poller(cfg, store, tenants, engine, pilot) : null;
 
   // Request logs carry the route pattern only. URLs hold chat tokens and bodies hold customer text and TMS keys.
@@ -116,7 +116,7 @@ export function buildApp(cfg: Config, deps: { now?: () => number; llm?: LlmReade
   app.register(async (ops) => {
     ops.addHook('onRequest', async (req: FastifyRequest, reply: FastifyReply) => { if (!signedIn(req)) return reply.code(401).send({ error: 'Sign in first.' }); });
 
-    ops.get<{ Querystring: { source?: string } }>('/metrics', async (req) => ({ ...metrics(store, cfg, req.query.source ?? 'pilot'), feed: poller?.status ?? null, knownNdrs: db.get<{ n: number }>("SELECT count(*) n FROM shipments")!.n }));
+    ops.get<{ Querystring: { source?: string } }>('/metrics', async (req) => ({ ...metrics(store, cfg, req.query.source ?? 'pilot'), feed: poller?.status ?? null, demo: cfg.demo, knownNdrs: db.get<{ n: number }>("SELECT count(*) n FROM shipments")!.n }));
     ops.get<{ Querystring: Record<string, string | undefined> }>('/conversations', async (req) => {
       const q = req.query;
       const where = ['1 = 1'];

@@ -6,6 +6,8 @@ Built for India AI Open, Round 2 (FDE Build). Start with the [discovery note](do
 
 **Live app:** https://dellivery-ndr-rescue-tx2y.onrender.com (free hosting, so the first request after a quiet spell can take about a minute)
 
+**What the live app shows:** the console runs in demo mode, with 20 made-up customers and a small TMS built into the app, because the hosted sandbox is down. The agent, TMS client, retries and write queue are the real code. The test endpoints below don't use the demo: they always call the hosted sandbox with the key they are given.
+
 > **Status, 21 Dec 2026:** the hosted TMS sandbox has had no DNS record all day, so nothing here has run against it yet. We tested against the organisers' public [mock TMS](https://github.com/neeraj0786/dellivery-tms-mock) run locally, and our own fake TMS in [`fake-tms/`](fake-tms/server.ts). The AI fallback has only been tested with stubs.
 
 ## Run it
@@ -72,7 +74,7 @@ The second call answers after the TMS write is settled. If the TMS takes longer 
 ## Results
 | Check | Result (21 Dec, local rules, no AI) |
 |---|---|
-| Automated tests | 35 of 35 |
+| Automated tests | 37 of 37 |
 | Organiser's sample conversations | 300 of 300 |
 | Our harder conversations | 87 of 87 |
 | Duplicate TMS writes, first response to every write lost | 0 |
@@ -93,7 +95,7 @@ APP_URL=https://your-app TMS_URL=https://the-sandbox node eval/sandbox.ts   # te
 The 300 samples belong to the organisers and carry no licence, so they aren't in this repo. Copy `sample_conversations.jsonl` from the pilot pack into `eval/data/`. Without it, `npm run eval` runs only our harder set.
 
 ## Deploy
-[`render.yaml`](render.yaml) sets up one free Render service. Create a Blueprint from this repo. Render generates `OPS_PASSWORD`; read it in the service's Environment tab, and add `TMS_API_KEY` and `ANTHROPIC_API_KEY` there when you have them. All settings are in [`.env.example`](.env.example).
+[`render.yaml`](render.yaml) sets up one free Render service. Create a Blueprint from this repo. It starts in demo mode (`DEMO=true`); adding a `TMS_API_KEY` switches the console to the real feed. Render generates `OPS_PASSWORD`; read it in the service's Environment tab, and add `TMS_API_KEY` and `ANTHROPIC_API_KEY` there when you have them. All settings are in [`.env.example`](.env.example).
 
 **The free plan is for the demo only.** It sleeps after 15 minutes without traffic, so the next request is slow, and it loses its database when it sleeps or restarts. Chats and unsent TMS writes go with it. Bookings the TMS already accepted are safe, because the idempotency keys come from the NDR, not the database. A real pilot needs the paid plan with a disk; the two lines to change are in `render.yaml`.
 
