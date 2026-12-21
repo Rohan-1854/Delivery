@@ -51,3 +51,9 @@ A running record of what we discuss, decide, and still need to answer.
 - The full 2,001-delivery feed synced at the real rate limit, with the app killed twice partway through.
 - **Bug found and fixed:** after a crash during a booking, the TMS had one booking but the customer never got the confirmation.
 - **Second gap fixed:** a message left unanswered by a restart now goes to the desk.
+
+## 2026-12-21: Deployed on Render's free plan
+
+- Live at https://dellivery-ndr-rescue-tx2y.onrender.com. Health, console page, login checks and the test endpoint's error handling work.
+- Not tested live: a full conversation, because the hosted TMS sandbox still does not resolve.
+- Known limits of the free plan: it sleeps after 15 minutes and loses its database when it sleeps or restarts.

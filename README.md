@@ -4,6 +4,8 @@ When a cash-on-delivery parcel can't be delivered, this agent messages the custo
 
 Built for India AI Open, Round 2 (FDE Build). Start with the [discovery note](docs/discovery.md).
 
+**Live app:** https://dellivery-ndr-rescue-tx2y.onrender.com (free hosting, so the first request after a quiet spell can take about a minute)
+
 > **Status, 21 Dec 2026:** the hosted TMS sandbox has had no DNS record all day, so nothing here has run against it yet. We tested against the organisers' public [mock TMS](https://github.com/neeraj0786/dellivery-tms-mock) run locally, and our own fake TMS in [`fake-tms/`](fake-tms/server.ts). The AI fallback has only been tested with stubs.
 
 ## Run it
