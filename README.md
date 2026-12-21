@@ -10,6 +10,10 @@ Built for India AI Open, Round 2 (FDE Build). Start with the [discovery note](do
 
 > **Status, 21 Dec 2026:** the hosted TMS sandbox has had no DNS record all day, so nothing here has run against it yet. We tested against the organisers' public [mock TMS](https://github.com/neeraj0786/dellivery-tms-mock) run locally, and our own fake TMS in [`fake-tms/`](fake-tms/server.ts). The AI fallback has only been tested with stubs.
 
+![The ops console over a 3D town, with a coloured road for each failure reason and a house for each customer](docs/console.png)
+
+**The town is live data.** Each road is a failure reason, each house a customer, and lit windows mean a visit is booked. Click a house or a name to open the chat. When a customer rebooks, a van drives out to them. It is built with [three.js](https://threejs.org) from simple shapes, loads after the page, and stays still for people who turn off motion. Add `?hour=21` to the address to see it at night.
+
 ## Run it
 You need Node 24 or newer.
 
@@ -56,7 +60,7 @@ flowchart LR
 | `server/outbox.ts` | Queue of TMS writes |
 | `server/nlu` | Local rules, address reader, AI fallback |
 | `server/templates.ts` | Every sentence the agent can say, in four languages |
-| `web` | Ops console and customer chat |
+| `web` | Ops console, 3D town (`web/src/town`) and customer chat |
 | `fake-tms` | Our own TMS stand-in, with failures you can switch on |
 
 ## Test endpoints

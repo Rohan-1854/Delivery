@@ -63,3 +63,12 @@ A running record of what we discuss, decide, and still need to answer.
 - Decision: free hosting only for the hackathon. Pay for hosting if the project is accepted.
 - The live console now starts with 20 made-up customers covering every outcome, using a TMS built into the app.
 - The judges' test endpoints are unchanged and still use the hosted sandbox.
+
+## 2026-12-21: New look: a live 3D town
+
+- Compared ten designs (`design/options.html`). Decision: combine Metro map and Parcel town, with more cinematic, realistic animation that stays easy to use.
+- The console now sits over a 3D town. Each failure reason is a coloured road and each customer is a house. Windows light up when a visit is booked.
+- When a customer rebooks, a van drives out from the depot on its own. **Play the visit** shows it full screen, and Skip or Esc ends it.
+- The sky follows the time in India. Add `?hour=12`, `?hour=17.5` or `?hour=21` to the address to choose day, evening or night.
+- Checked at 1440, 1100 and 390 px, with reduced motion, and with a live customer reply. It ran at 60 frames a second on Intel UHD graphics.
+- No server code changed.

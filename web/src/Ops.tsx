@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ago, api, ApiError, LANG_NAMES, OUTCOMES, REASONS, time, when } from './api.ts';
+import { LINES, type Kind, type TownRow } from './town/layout.ts';
+import type { Town } from './town/Town.ts';
+import { TownView } from './town/TownView.tsx';
 
 interface Metrics {
   contacted: number; replied: number; resolved: number; rescued: number; rescuedPct: number | null; returned: number; optedOut: number;
@@ -21,7 +24,7 @@ interface Detail {
 }
 interface Brand { brand: string; tone: 'friendly' | 'formal'; actions: string[]; languages: string[] }
 
-const VIEWS: [string, string][] = [['', 'All'], ['needs_ops', 'Needs desk'], ['human', 'With desk'], ['active', 'Agent working'], ['resolved', 'Resolved']];
+const VIEWS: [string, string][] = [['', 'All'], ['needs_ops', 'Needs desk'], ['human', 'With desk'], ['active', 'With agent'], ['resolved', 'Resolved']];
 const EVENTS: Record<string, string> = {
   DELIVERY_FAILED: 'Delivery failed', NDR_RECEIVED: 'NDR received', CUSTOMER_CONTACTED: 'Customer contacted', CUSTOMER_REPLIED: 'Customer replied', REMINDER_SENT: 'Reminder sent',
   TMS_UPDATED: 'TMS updated', TMS_RETRY: 'TMS retry', TMS_REJECTED: 'TMS refused', TMS_KEPT_EARLIER_BOOKING: 'TMS kept the earlier booking', NEEDS_OPS: 'Sent to desk',
@@ -33,9 +36,36 @@ const duration = (ms: number | null) => (ms === null ? '–' : ms < 60_000 ? `${
 export function Ops() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   useEffect(() => { api('/api/ops/metrics').then(() => setSignedIn(true), (e: ApiError) => setSignedIn(e.status === 401 ? false : true)); }, []);
-  if (signedIn === null) return null;
-  return signedIn ? <Desk onSignedOut={() => setSignedIn(false)} /> : <Login onDone={() => setSignedIn(true)} />;
+  const [open, setOpen] = useState<string | null>(null);
+  const [line, setLine] = useState('');
+  const [rows, setRows] = useState<TownRow[]>([]);
+  const [film, setFilm] = useState(false);
+  const town = useRef<Town | null>(null);
+  useEffect(() => {
+    if (!film) return;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') town.current?.skip(); };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, [film]);
+  const signOut = useCallback(() => { setSignedIn(false); setOpen(null); setRows([]); }, []);
+  return (
+    <div className={`stage ${open ? 'open' : ''} ${film ? 'film' : ''}`}>
+      <TownView town={town} rows={rows} selected={open} line={line} entered={signedIn === true} onPick={setOpen} onFilm={setFilm} />
+      {film && <button className="skip" autoFocus onClick={() => town.current?.skip()}>Skip</button>}
+      {signedIn && <Desk open={open} setOpen={setOpen} onRows={setRows} onLine={setLine} onPlay={(id) => town.current?.rescue(id)} onSignedOut={signOut} />}
+      {signedIn === false && <Login onDone={() => setSignedIn(true)} />}
+    </div>
+  );
 }
+
+const RESCUED = ['reattempt', 'address_update', 'prepaid'];
+const statusOf = (r: Row): { kind: Kind; text: string } =>
+  r.mode === 'human' ? { kind: 'desk', text: 'With desk' }
+    : r.needs_ops ? { kind: 'desk', text: r.needs_ops }
+      : r.outcome ? { kind: RESCUED.includes(r.outcome) ? 'booked' : 'closed', text: OUTCOMES[r.outcome] ?? r.outcome }
+        : r.state === 'done' || r.state === 'opted_out' ? { kind: 'closed', text: 'Done' }
+          : { kind: 'waiting', text: r.state === 'confirm' ? 'Awaiting yes' : 'Waiting for a reply' };
+const toTown = (r: Row): TownRow => { const s = statusOf(r); return { id: r.id, name: r.name, reason: r.reason, kind: s.kind, note: s.text }; };
 
 function Login({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState('');
@@ -48,6 +78,7 @@ function Login({ onDone }: { onDone: () => void }) {
     <main className="login">
       <form onSubmit={submit}>
         <h1>NDR desk</h1>
+        <p>Sign in to see every failed delivery and help it home.</p>
         <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus autoComplete="current-password" /></label>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="primary" disabled={!password}>Sign in</button>
@@ -56,13 +87,14 @@ function Login({ onDone }: { onDone: () => void }) {
   );
 }
 
-function Desk({ onSignedOut }: { onSignedOut: () => void }) {
+interface DeskProps { open: string | null; setOpen: (id: string | null) => void; onRows: (rows: TownRow[]) => void; onLine: (reason: string) => void; onPlay: (id: string) => void; onSignedOut: () => void }
+function Desk({ open, setOpen, onRows, onLine, onPlay, onSignedOut }: DeskProps) {
   const [filters, setFilters] = useState<Record<string, string>>({ view: '' });
   const [page, setPage] = useState(1);
   const [list, setList] = useState<{ total: number; rows: Row[] } | null>(null);
   const [m, setM] = useState<Metrics | null>(null);
   const [brands, setBrands] = useState<Brand[]>([]);
-  const [open, setOpen] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
   const [panel, setPanel] = useState<'' | 'brands' | 'demo'>('');
   const [error, setError] = useState('');
 
@@ -71,9 +103,14 @@ function Desk({ onSignedOut }: { onSignedOut: () => void }) {
     try {
       const [l, x] = await Promise.all([api<{ total: number; rows: Row[] }>(`/api/ops/conversations?${q}`), api<Metrics>(`/api/ops/metrics?source=${filters.source === 'all' ? 'all' : 'pilot'}`)]);
       setList(l); setM(x); setError('');
+      // The town always shows everyone, whatever the list is filtered to.
+      const filtered = page > 1 || Object.entries(filters).some(([k, v]) => v && k !== 'source');
+      const all = filtered ? await api<{ rows: Row[] }>(`/api/ops/conversations?${new URLSearchParams({ source: filters.source ?? '' })}`) : l;
+      onRows(all.rows.map(toTown));
     } catch (e) { if ((e as ApiError).status === 401) onSignedOut(); else setError((e as Error).message); }
-  }, [filters, page, onSignedOut]);
+  }, [filters, page, onRows, onSignedOut]);
   useEffect(() => { void load(); const t = setInterval(load, 4000); return () => clearInterval(t); }, [load]);
+  useEffect(() => onLine(filters.reason ?? ''), [filters.reason, onLine]);
   const loadBrands = useCallback(() => { api<Brand[]>('/api/ops/brands').then(setBrands, () => {}); }, []);
   useEffect(loadBrands, [loadBrands, m?.knownNdrs]);
   const set = (k: string, v: string) => { setFilters((f) => ({ ...f, [k]: v })); setPage(1); };
@@ -83,8 +120,10 @@ function Desk({ onSignedOut }: { onSignedOut: () => void }) {
     </select>
   );
 
+  const extra = ['outcome', 'lang', 'brand', 'source'].filter((k) => filters[k]).length;
+
   return (
-    <div className="desk">
+    <div className="console">
       <header className="top">
         <h1>NDR desk</h1>
         {m?.demo && <p className="demo">Demo data: these customers are made up</p>}
@@ -92,24 +131,27 @@ function Desk({ onSignedOut }: { onSignedOut: () => void }) {
           {!m ? '' : !m.feed ? 'TMS feed not connected' : m.feed.lastError ? `TMS problem: ${m.feed.lastError}` : m.feed.lastSync ? `TMS synced ${ago(m.feed.lastSync)} · ${m.feed.openInTms.toLocaleString('en-IN')} open` : 'Reading the TMS feed…'}
           {!!m?.unsentWrites && ` · Updates waiting for the TMS: ${m.unsentWrites}`}
         </p>
-        <button onClick={() => setPanel('brands')}>Brand rules</button>
-        <button onClick={() => setPanel('demo')}>New test delivery</button>
       </header>
 
-      <section className="metrics" aria-label="Metrics">
+      <section className="strip" aria-label="Metrics">
         <Metric label="Contacted" value={m?.contacted ?? '–'} note={m ? `${m.replied} replied` : ''} />
         <Metric label="Resolved" value={m?.resolved ?? '–'} note={m ? `Returned ${m.returned}, opted out ${m.optedOut}` : ''} />
         <Metric label="Rescued" value={m?.rescuedPct == null ? '–' : `${m.rescuedPct.toFixed(0)}%`} note={m ? `${m.rescued} shipments` : ''} strong />
         <Metric label="Median time to resolve" value={duration(m?.medianResolveMs ?? null)} note="from first message" />
         <Metric label="Cost per rescue" value={m?.inrPerRescue == null ? '–' : `₹${m.inrPerRescue.toFixed(2)}`} note={m ? `AI ₹${m.llmInr.toFixed(2)}, messages ₹${m.messagingInr.toFixed(2)} (estimate)` : ''} />
-        <div className="reasons">
-          {m?.byReason.map((r) => (
-            <div key={r.reason} title={`${r.rescued} of ${r.contacted} rescued`}>
-              <span>{REASONS[r.reason] ?? r.reason}</span><i><b style={{ width: `${(100 * r.rescued) / r.contacted}%` }} /></i><em>{r.rescued}/{r.contacted}</em>
-            </div>
-          ))}
+        <div className="tools">
+          <button className="primary" onClick={() => setPanel('demo')}>New test delivery</button>
+          <button onClick={() => setPanel('brands')}>Brand rules</button>
         </div>
       </section>
+
+      <nav className="lines" aria-label="Failure reasons">
+        {LINES.map((l) => {
+          const n = m?.byReason.find((r) => r.reason === l.reason), on = filters.reason === l.reason;
+          return <button key={l.reason} aria-pressed={on} title={n ? `${n.rescued} of ${n.contacted} rescued. Click to show only these.` : 'None yet'} onClick={() => set('reason', on ? '' : l.reason)}><i style={{ background: l.color }} /><span>{REASONS[l.reason]}</span><em>{n ? `${n.rescued} of ${n.contacted}` : '0'}</em></button>;
+        })}
+      </nav>
+      <p className="legend"><span><b className="k-waiting">…</b>Waiting</span><span><b className="k-desk">!</b>Needs desk</span><span><b className="k-booked">✓</b>Booked</span></p>
 
       <div className={open ? 'work open' : 'work'}>
         <section className="list" aria-label="Conversations">
@@ -118,17 +160,20 @@ function Desk({ onSignedOut }: { onSignedOut: () => void }) {
           </nav>
           <div className="filters">
             <input type="search" placeholder="Name or AWB" aria-label="Search by name or AWB" value={filters.search ?? ''} onChange={(e) => set('search', e.target.value)} />
+            <button aria-expanded={more} onClick={() => setMore(!more)}>Filters{!!extra && <b>{extra}</b>}</button>
+            {more && <>
             {pick('reason', 'Any reason', Object.entries(REASONS))}
             {pick('outcome', 'Any outcome', Object.entries(OUTCOMES))}
             {pick('lang', 'Any language', Object.entries(LANG_NAMES))}
             {pick('brand', 'Any brand', brands.map((b) => [b.brand, b.brand]))}
             <label className="check"><input type="checkbox" checked={filters.source === 'all'} onChange={(e) => set('source', e.target.checked ? 'all' : '')} />Include automated tests</label>
+            </>}
           </div>
           {error && <p className="error" role="alert">{error}</p>}
           <ul>
             {list?.rows.map((r) => (
               <li key={r.id}>
-                <button className="row" aria-current={open === r.id} onClick={() => setOpen(r.id)}>
+                <button className={`row is-${statusOf(r).kind}`} aria-current={open === r.id} onClick={() => setOpen(r.id)}>
                   <span className="who"><strong>{r.name}</strong><time>{ago(r.updated_at)}</time></span>
                   <span className="last">{r.last_sender === 'customer' ? '' : r.last_sender === 'ops' ? 'Desk: ' : 'Agent: '}{r.last_text}</span>
                   <span className="meta"><Status r={r} /><span>{r.brand} · {REASONS[r.reason] ?? r.reason} · {LANG_NAMES[r.lang]}</span></span>
@@ -141,7 +186,7 @@ function Desk({ onSignedOut }: { onSignedOut: () => void }) {
             <footer className="pager"><button disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button><span>{(page - 1) * 50 + 1}–{Math.min(page * 50, list.total)} of {list.total}</span><button disabled={page * 50 >= list.total} onClick={() => setPage(page + 1)}>Next</button></footer>
           )}
         </section>
-        {open ? <Conversation key={open} id={open} onClose={() => setOpen(null)} onChange={load} /> : <p className="hint">Choose a conversation to read it or take it over.</p>}
+        {open ? <Conversation key={open} id={open} onClose={() => setOpen(null)} onChange={load} onPlay={() => onPlay(open)} /> : null}
       </div>
       {panel === 'brands' && <Brands brands={brands} onClose={() => setPanel('')} onSaved={loadBrands} />}
       {panel === 'demo' && <Demo onClose={() => setPanel('')} onMade={(id) => { setPanel(''); setOpen(id); void load(); }} />}
@@ -149,16 +194,14 @@ function Desk({ onSignedOut }: { onSignedOut: () => void }) {
   );
 }
 
-const Metric = ({ label, value, note, strong }: { label: string; value: ReactNode; note?: string; strong?: boolean }) => <div className={strong ? 'metric strong' : 'metric'}><span>{label}</span><strong>{value}</strong><small>{note}</small></div>;
+const Metric = ({ label, value, note, strong }: { label: string; value: ReactNode; note?: string; strong?: boolean }) => <div className={strong ? 'metric strong' : 'metric'}><span>{label}</span><strong key={String(value)}>{value}</strong><small>{note}</small></div>;
 
 function Status({ r }: { r: Row }) {
-  if (r.mode === 'human') return <b className="tag desk-tag">With desk</b>;
-  if (r.needs_ops) return <b className="tag warn">{r.needs_ops}</b>;
-  if (r.outcome) return <b className={`tag ${['reattempt', 'address_update', 'prepaid'].includes(r.outcome) ? 'good' : ''}`}>{OUTCOMES[r.outcome]}</b>;
-  return <b className="tag">{r.state === 'confirm' ? 'Awaiting yes' : r.state === 'done' ? 'Done' : 'Open'}</b>;
+  const s = statusOf(r);
+  return <b className={`tag ${s.kind} ${r.mode === 'human' ? 'desk-tag' : ''}`}>{s.text}</b>;
 }
 
-function Conversation({ id, onClose, onChange }: { id: string; onClose: () => void; onChange: () => void }) {
+function Conversation({ id, onClose, onChange, onPlay }: { id: string; onClose: () => void; onChange: () => void; onPlay: () => void }) {
   const [d, setD] = useState<Detail | null>(null);
   const [text, setText] = useState('');
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
@@ -166,7 +209,7 @@ function Conversation({ id, onClose, onChange }: { id: string; onClose: () => vo
   const end = useRef<HTMLDivElement>(null);
   const load = useCallback(() => api<Detail>(`/api/ops/conversations/${id}`).then(setD, (e: Error) => setNote({ ok: false, text: e.message })), [id]);
   useEffect(() => { void load(); const t = setInterval(load, 2500); return () => clearInterval(t); }, [load]);
-  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [d?.messages.length]);
+  useEffect(() => { const box = end.current?.parentElement; if (box) box.scrollTop = box.scrollHeight; }, [d?.messages.length]);
   const run = async (url: string, body: unknown = {}) => {
     setBusy(true); setNote(null);
     try {
@@ -182,8 +225,9 @@ function Conversation({ id, onClose, onChange }: { id: string; onClose: () => vo
     <section className="conv" aria-label={`Conversation with ${d.ndr.customer.name}`}>
       <div className="thread">
         <header>
-          <button className="back" onClick={onClose}>Back</button>
+          <button className="back" onClick={onClose}>Close</button>
           <div><h2>{d.ndr.customer.name}</h2><Status r={c} /></div>
+          {statusOf(c).kind === 'booked' && <button className="play" onClick={onPlay}>Play the visit</button>}
           <a href={`/c/${c.token}`} target="_blank" rel="noreferrer">Customer view</a>
           {c.state !== 'opted_out' && <button className={human ? '' : 'primary'} disabled={busy} onClick={() => run(human ? 'release' : 'takeover')}>{human ? 'Hand back to agent' : 'Take over'}</button>}
         </header>
