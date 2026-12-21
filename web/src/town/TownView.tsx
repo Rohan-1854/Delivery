@@ -46,7 +46,7 @@ export function TownView({ town, rows, selected, line, entered, onPick, onFilm }
   return (
     <>
       <div className={ready ? 'town ready' : 'town'} ref={box} aria-hidden="true" />
-      <p className="caption" role="status">{caption}</p>
+      <p className="caption" role="status" key={caption}>{caption}</p>
     </>
   );
 }

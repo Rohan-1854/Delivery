@@ -72,3 +72,11 @@ A running record of what we discuss, decide, and still need to answer.
 - The sky follows the time in India. Add `?hour=12`, `?hour=17.5` or `?hour=21` to the address to choose day, evening or night.
 - Checked at 1440, 1100 and 390 px, with reduced motion, and with a live customer reply. It ran at 60 frames a second on Intel UHD graphics.
 - No server code changed.
+
+## 2026-12-21: More cinematic town
+
+- Added a **Town tour** button: a flight of about 30 seconds over the town, captioned with the live numbers. Skip or Esc ends it.
+- **Play the visit** is now a longer film: aerial opening, the van leaving, the ride, the customer opening the door, waving and taking the parcel in, then a rising last shot.
+- Added people, auto-rickshaws, birds, clouds, boats, a chai stall, fairy lights, headlight beams, a moon and stars, plus plants, cooling units and dishes on houses. This is scenery only and stands for no customer.
+- The soft glow runs only during films, and turns itself off on slow computers.
+- No server code changed.

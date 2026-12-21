@@ -14,7 +14,7 @@ export const random = (seed: number) => () => {
 export const hash = (s: string) => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0;
 
 /** Colours a shape and darkens it near the ground, which reads as soft contact shadow. */
-function paint(g: Geo, color: string, shade = 0): Geo {
+export function paint(g: Geo, color: string, shade = 0): Geo {
   const out = g.index ? g.toNonIndexed() : g;
   const c = new THREE.Color(color), pos = out.attributes.position!, col = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
@@ -25,10 +25,10 @@ function paint(g: Geo, color: string, shade = 0): Geo {
   out.deleteAttribute('uv');
   return out;
 }
-const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: string, r = 0, shade = 0) =>
+export const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: string, r = 0, shade = 0) =>
   paint((r ? new RoundedBoxGeometry(w, h, d, 2, r) : new THREE.BoxGeometry(w, h, d)).translate(x, y, z), color, shade);
-const tube = (r: number, h: number, x: number, y: number, z: number, color: string, top = r, n = 18) => paint(new THREE.CylinderGeometry(top, r, h, n).translate(x, y, z), color);
-const merge = (g: Geo[]) => mergeGeometries(g)!;
+export const tube = (r: number, h: number, x: number, y: number, z: number, color: string, top = r, n = 18) => paint(new THREE.CylinderGeometry(top, r, h, n).translate(x, y, z), color);
+export const merge = (g: Geo[]) => mergeGeometries(g)!;
 
 export const solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
 const gloss = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.2 });
@@ -141,7 +141,16 @@ export function house(seed: number) {
     g.push(paint(new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1).rotateY(Math.PI / 4).scale(w + 0.75, rh, d + 0.75).translate(0, top + rh / 2, 0), pick(['#a8472f', '#8d3b2b', '#b75c38'])), box(w + 0.75, 0.1, d + 0.75, 0, top, 0, '#6f3323'));
     for (let i = 1; i < 6; i++) { const k = 1 - i / 6; g.push(box((w + 0.8) * k, 0.035, (d + 0.8) * k, 0, top + (rh * i) / 6, 0, '#7d3526')); }
   }
-  return { body: merge(g), panes: merge(panes), height: top + 1.3, front: dz };
+  // Lived-in details: plants by the door, a cooling unit, a dish and a water pipe.
+  for (let i = 0; i < 3; i++) {
+    const x = w * 0.08 + i * 0.42, z = dz + 0.3, bloom = pick(['#e0567a', '#f0b429', '#f5f0e6', '#c75fd0']);
+    g.push(tube(0.1, 0.2, x, 0.28, z, '#b5603c', 0.13, 10), paint(new THREE.IcosahedronGeometry(0.17, 1).translate(x, 0.5, z), '#4f8a45'));
+    for (let k = 0; k < 4; k++) g.push(paint(new THREE.SphereGeometry(0.04, 6, 5).translate(x + Math.cos(k * 1.7) * 0.13, 0.58 + (k % 2) * 0.06, z + Math.sin(k * 1.7) * 0.13), bloom));
+  }
+  g.push(box(0.26, 0.36, 0.56, w / 2 + 0.14, 0.18 + h - 0.32, -d * 0.3, '#e4e6e4', 0.02), tube(0.13, 0.02, 0, 0, 0, '#6d7478').rotateZ(Math.PI / 2).translate(w / 2 + 0.28, 0.18 + h - 0.32, -d * 0.3));
+  g.push(tube(0.03, h, -w / 2 - 0.04, 0.18 + h / 2, dz - 0.15, '#8f9699', 0.03, 6));
+  if (r() < 0.5) g.push(paint(new THREE.SphereGeometry(0.34, 14, 8, 0, Math.PI * 2, 0, 0.8).rotateX(2.2).translate(-w * 0.34, 0.18 + h + 0.95, dz - 0.35), '#dfe3e4'), tube(0.025, 0.6, -w * 0.34, 0.18 + h + 0.4, dz - 0.35, '#5b6266', 0.025, 6));
+  return { body: merge(g), panes: merge(panes), height: top + 1.3, front: dz, door: dx };
 }
 
 /** A delivery van that faces +x, with its line colour on the side. */

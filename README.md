@@ -12,7 +12,7 @@ Built for India AI Open, Round 2 (FDE Build). Start with the [discovery note](do
 
 ![The ops console over a 3D town, with a coloured road for each failure reason and a house for each customer](docs/console.png)
 
-**The town is live data.** Each road is a failure reason, each house a customer, and lit windows mean a visit is booked. Click a house or a name to open the chat. When a customer rebooks, a van drives out to them. It is built with [three.js](https://threejs.org) from simple shapes, loads after the page, and stays still for people who turn off motion. Add `?hour=21` to the address to see it at night.
+**The town is live data.** Each road is a failure reason, each house a customer, and lit windows mean a visit is booked. Click a house or a name to open the chat. When a customer rebooks, a van drives out to them. **Town tour** flies over the town with the live numbers, and **Play the visit** on a booked chat shows the trip to the customer's door. It is built with [three.js](https://threejs.org) from simple shapes, loads after the page, and stays still for people who turn off motion. Add `?hour=21` to the address to see it at night.
 
 ## Run it
 You need Node 24 or newer.

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ago, api, ApiError, LANG_NAMES, OUTCOMES, REASONS, time, when } from './api.ts';
 import { LINES, type Kind, type TownRow } from './town/layout.ts';
-import type { Town } from './town/Town.ts';
+import type { Facts, Town } from './town/Town.ts';
 import { TownView } from './town/TownView.tsx';
 
 interface Metrics {
@@ -52,7 +52,7 @@ export function Ops() {
     <div className={`stage ${open ? 'open' : ''} ${film ? 'film' : ''}`}>
       <TownView town={town} rows={rows} selected={open} line={line} entered={signedIn === true} onPick={setOpen} onFilm={setFilm} />
       {film && <button className="skip" autoFocus onClick={() => town.current?.skip()}>Skip</button>}
-      {signedIn && <Desk open={open} setOpen={setOpen} onRows={setRows} onLine={setLine} onPlay={(id) => town.current?.rescue(id)} onSignedOut={signOut} />}
+      {signedIn && <Desk open={open} setOpen={setOpen} onRows={setRows} onLine={setLine} onPlay={(id) => town.current?.rescue(id)} onTour={(f) => { setOpen(null); town.current?.play(f); }} onSignedOut={signOut} />}
       {signedIn === false && <Login onDone={() => setSignedIn(true)} />}
     </div>
   );
@@ -87,8 +87,8 @@ function Login({ onDone }: { onDone: () => void }) {
   );
 }
 
-interface DeskProps { open: string | null; setOpen: (id: string | null) => void; onRows: (rows: TownRow[]) => void; onLine: (reason: string) => void; onPlay: (id: string) => void; onSignedOut: () => void }
-function Desk({ open, setOpen, onRows, onLine, onPlay, onSignedOut }: DeskProps) {
+interface DeskProps { open: string | null; setOpen: (id: string | null) => void; onRows: (rows: TownRow[]) => void; onLine: (reason: string) => void; onPlay: (id: string) => void; onTour: (f: Facts) => void; onSignedOut: () => void }
+function Desk({ open, setOpen, onRows, onLine, onPlay, onTour, onSignedOut }: DeskProps) {
   const [filters, setFilters] = useState<Record<string, string>>({ view: '' });
   const [page, setPage] = useState(1);
   const [list, setList] = useState<{ total: number; rows: Row[] } | null>(null);
@@ -135,13 +135,14 @@ function Desk({ open, setOpen, onRows, onLine, onPlay, onSignedOut }: DeskProps)
 
       <section className="strip" aria-label="Metrics">
         <Metric label="Contacted" value={m?.contacted ?? '–'} note={m ? `${m.replied} replied` : ''} />
-        <Metric label="Resolved" value={m?.resolved ?? '–'} note={m ? `Returned ${m.returned}, opted out ${m.optedOut}` : ''} />
+        <Metric label="Resolved" value={m?.resolved ?? '–'} note={m ? `${m.returned} returned, ${m.optedOut} opt-out` : ''} />
         <Metric label="Rescued" value={m?.rescuedPct == null ? '–' : `${m.rescuedPct.toFixed(0)}%`} note={m ? `${m.rescued} shipments` : ''} strong />
-        <Metric label="Median time to resolve" value={duration(m?.medianResolveMs ?? null)} note="from first message" />
+        <Metric label="Time to resolve" value={duration(m?.medianResolveMs ?? null)} note="median" />
         <Metric label="Cost per rescue" value={m?.inrPerRescue == null ? '–' : `₹${m.inrPerRescue.toFixed(2)}`} note={m ? `AI ₹${m.llmInr.toFixed(2)}, messages ₹${m.messagingInr.toFixed(2)} (estimate)` : ''} />
         <div className="tools">
           <button className="primary" onClick={() => setPanel('demo')}>New test delivery</button>
           <button onClick={() => setPanel('brands')}>Brand rules</button>
+          <button className="play" disabled={!m} onClick={() => m && onTour(m)}>Town tour</button>
         </div>
       </section>
 
