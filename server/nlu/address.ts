@@ -55,8 +55,10 @@ const LEAD_INS = [
 
 const NO_LANDMARK = /^\s*(?:(?:no|none|nothing|na|n\/a|nil|skip|nahi|nahin|koi nahi|नहीं|कोई नहीं|இல்லை|எதுவும் இல்லை)\s*(?:landmarks?|लैंडमार्क)?|(?:koi |कोई )?(?:landmarks?|लैंडमार्क) (?:nahi|nahin|नहीं)|there is no(?:ne| landmark))\s*(?:hai|है)?\s*[.!]*\s*$/i;
 
-export function parseAddress(input: string, expecting: Expecting = null): AddressParts {
+export function parseAddress(raw: string, expecting: Expecting = null): AddressParts {
   const out: AddressParts = {};
+  // "400012 not 400021": forget the number the customer ruled out.
+  const input = raw.replace(/[,\s]*(?:\b(?:and\s+)?not|नहीं)\s+\d{3}\s?\d{3}(?!\d)/gi, ' ');
   if (expecting === 'landmark' && NO_LANDMARK.test(input)) return { noLandmark: true };
   const pin = takePincode(input, expecting);
   if (pin.pincode) out.pincode = pin.pincode;
@@ -80,6 +82,10 @@ export function parseAddress(input: string, expecting: Expecting = null): Addres
     const next = rest.replace(re, '');
     if (tidy(next)) rest = next;
   }
+  // "Can you come to my office? 3rd floor, Orion Tower": the address starts at the first sentence that looks like one.
+  const sentences = rest.split(/(?<=[?!।])\s*|(?<=\.)\s+/);
+  const start = sentences.findIndex((s) => LINE_CUE.test(s) && /\d/.test(s));
+  if (start > 0) rest = sentences.slice(start).join(' ');
   const kept: string[] = [];
   for (const raw of rest.split(/[,;।\n]+/)) {
     const p = tidy(raw);
@@ -89,7 +95,7 @@ export function parseAddress(input: string, expecting: Expecting = null): Addres
   }
   const line = tidy(kept.join(', '));
   if (expecting === 'landmark' && !out.landmark && !out.pincode && line) { out.landmark = line.slice(0, 120); return out; }
-  if (line && (looksLikeAddress(`${line},`) || (expecting === 'line1' && line.length >= 2) || (expecting === 'address' && /\d/.test(line)))) {
+  if (line && (looksLikeAddress(line) || ((expecting === 'address' || expecting === 'line1') && LINE_CUE.test(line)) || (expecting === 'line1' && line.length >= 2) || (expecting === 'address' && /\d/.test(line)))) {
     out.line1 = line.slice(0, 200);
   }
   return out;

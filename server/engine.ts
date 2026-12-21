@@ -382,11 +382,11 @@ export class Engine {
       const result = await this.outbox.send(row, Math.max(1, deadline - Date.now()));
       if (result.status === 'waiting') {
         for (const r of queued.slice(i)) this.store.db.run('UPDATE outbox SET notify = 1 WHERE id = ?', r.id);
-        return [[...said, t.saving()].join(' ')];
+        return [[...said, t.saving()].join('\n')];
       }
       if (result.status === 'rejected') {
         this.outbox.cancelUnsent(c.tenant, c.ndr_id);
-        return [[...said, this.explainReject(turn, row, result.code)].filter(Boolean).join(' ')];
+        return [[...said, this.explainReject(turn, row, result.code)].filter(Boolean).join('\n')];
       }
       said.push(this.recordDone(c, row, result.shipment, t));
     }
@@ -395,7 +395,7 @@ export class Engine {
       mem.fixingAddress = false; mem.prepaid = false; mem.expecting = 'slot';
       said.push(mem.date && !dateProblem(mem.date, undefined, this.store.now()) ? t.askSlot(mem.date) : t.askWhen());
     }
-    return [said.join(' ')];
+    return [said.join('\n')];
   }
 
   /** Updates the conversation for a write the TMS accepted and returns the sentence that says so. */

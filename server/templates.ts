@@ -116,7 +116,7 @@ export function say(lang: Lang, formal: boolean) {
 
     /* Read-backs. Nothing is written until the customer says yes to one of these. */
     readReattempt: (date: string, slot: Slot) => p(
-      `delivery on ${dateName(lang, date)}, ${slotName(lang, slot)}`, `delivery ${dateName(lang, date)}, ${slotName(lang, slot)} ko`,
+      `delivery on ${dateName(lang, date)}, ${slotName(lang, slot)}`, `delivery ${dateName(lang, date)}, ${slotName(lang, slot)}`,
       `डिलीवरी ${dateName(lang, date)}, ${slotName(lang, slot)} को`, `டெலிவரி ${dateName(lang, date)}, ${slotName(lang, slot)}`),
     readAddress: (a: Address) => {
       const mark = a.landmark
