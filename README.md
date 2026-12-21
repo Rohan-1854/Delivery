@@ -78,7 +78,7 @@ The second call answers after the TMS write is settled. If the TMS takes longer 
 ## Results
 | Check | Result (21 Dec, local rules, no AI) |
 |---|---|
-| Automated tests | 42 of 42 |
+| Automated tests | 43 of 43 |
 | Organiser's sample conversations | 300 of 300 |
 | Our harder conversations | 87 of 87 |
 | Duplicate TMS writes, first response to every write lost | 0 |

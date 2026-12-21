@@ -4,7 +4,7 @@
     "lib": ["ES2024", "DOM", "DOM.Iterable"], "jsx": "react-jsx",
     "strict": true, "noEmit": true, "skipLibCheck": true,
     "allowImportingTsExtensions": true, "erasableSyntaxOnly": true, "verbatimModuleSyntax": true,
-    "types": ["node"]
+    "types": ["node", "vite/client"]
   },
   "include": ["server", "fake-tms", "tests", "eval", "web/src"]
 }

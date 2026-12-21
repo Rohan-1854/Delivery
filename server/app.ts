@@ -14,7 +14,7 @@ import { ALL_ACTIONS, Store, Tenants, type BrandConfig, type Conversation } from
 import { TmsError, type TmsOptions } from './tms/client.ts';
 import { LANGS, type Action, type Lang, type TmsShipment } from './types.ts';
 
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' };
 const same = (a: string, b: string) => crypto.timingSafeEqual(crypto.createHash('sha256').update(a).digest(), crypto.createHash('sha256').update(b).digest());
 
 export function buildApp(cfg: Config, deps: { now?: () => number; llm?: LlmReader | null; pilotTms?: Partial<TmsOptions> } = {}) {

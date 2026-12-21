@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { test } from 'node:test';
 import { assign, HOUSE_GAP, LINES, LOTS, mood, onHub, onLake, toRoad, type TownRow } from '../web/src/town/layout.ts';
-import { script, seconds } from '../web/src/town/script.ts';
+import { LINES_SPOKEN, script, seconds } from '../web/src/town/script.ts';
 
 const row = (id: string, reason: string): TownRow => ({ id, name: id, reason, kind: 'waiting', note: '' });
 
@@ -32,13 +33,22 @@ test('a full road leaves out the oldest and never shares a house', () => {
 
 test('sky follows the hour', () => assert.deepEqual([12, 17, 22, 6].map(mood), ['day', 'golden', 'night', 'golden']));
 
-test('the tour script is short, matches the totals and reads well for one or none', () => {
-  const full = script({ contacted: 20, rescued: 8, needsOps: 3, inrPerRescue: 0.91 }, { reason: 'ADDRESS_ISSUE', count: 7 });
-  const text = full.map((s) => s.say).join(' ');
-  assert.match(text, /20 deliveries failed/); assert.match(text, /with 7 customers/); assert.match(text, /3 customers are waiting/); assert.match(text, /8 of 20 deliveries are rescued, at an estimated 91 paise each/);
-  for (const s of full) assert.ok(seconds(s.say) < 15, `${s.name} is too long for one breath`); // Chrome cuts long speech
-  const total = full.reduce((n, s) => n + seconds(s.say), 0);
+test('tour titles carry the live totals and read well for one or none', () => {
+  const titles = (f: Parameters<typeof script>[0], count: number) => script(f, { reason: 'ADDRESS_ISSUE', count }).map((s) => s.title).join('|');
+  const full = titles({ contacted: 20, rescued: 8, needsOps: 3, inrPerRescue: 0.91 }, 7);
+  for (const s of ['20 failed deliveries', 'Address issue: 7 customers', '3 customers need a person', '8 of 20 rescued so far, about ₹0.91 each']) assert.ok(full.includes(s), s);
+  const quiet = titles({ contacted: 1, rescued: 0, needsOps: 0, inrPerRescue: null }, 1);
+  for (const s of ['1 failed delivery.', ': 1 customer|', 'A person can always step in', '0 of 1 rescued so far']) assert.ok(quiet.includes(s), s);
+  assert.doesNotMatch(quiet, /null|₹/);
+});
+
+test('the recorded voice matches the script', () => {
+  const dir = new URL('../web/src/town/voice/', import.meta.url);
+  assert.deepEqual(JSON.parse(fs.readFileSync(new URL('lines.json', dir), 'utf8')).lines, LINES_SPOKEN, 'run scripts/record-tour.mjs again');
+  for (const [name, say] of Object.entries(LINES_SPOKEN)) {
+    assert.ok(fs.statSync(new URL(`${name}.mp3`, dir)).size > 20_000, name);
+    assert.doesNotMatch(say, /\d/, 'a recorded line cannot hold a live number');
+  }
+  const total = Object.values(LINES_SPOKEN).reduce((n, s) => n + seconds(s), 0);
   assert.ok(total > 60 && total < 110, `the tour lasts ${total} s`);
-  const quiet = script({ contacted: 1, rescued: 0, needsOps: 0, inrPerRescue: null }, { reason: 'COD_NOT_READY', count: 1 }).map((s) => s.say).join(' ');
-  assert.match(quiet, /1 delivery failed/); assert.match(quiet, /with 1 customer\./); assert.match(quiet, /Nobody is waiting/); assert.doesNotMatch(quiet, /null|estimated/);
 });

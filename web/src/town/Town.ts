@@ -73,7 +73,6 @@ export class Town {
   private tour: { shots: Shot[]; i: number; t: number; rest: number } | null = null;
   private life!: Life;
   private readonly voice = new Voice();
-  private online = false;
   private acts: ((dt: number) => boolean)[] = [];
   private composer!: EffectComposer;
   private glowing = true;
@@ -185,10 +184,10 @@ export class Town {
       end: glide([[-24, 9, 30], [4, 33, 66]], [[0, 2, 0], [0, 0, -4]]),
     };
     const shots = script(f, { reason: LINES[busy]!.reason, count: count[busy]! }).map((s) => ({ ...s, secs: seconds(s.say), run: moves[s.name] }));
-    this.online = f.demo === true; // real totals are only read by a voice on this computer
+    this.voice.load(shots.map((s) => s.name));
     this.tour = { shots, i: 0, t: 0, rest: 0 }; this.setFilm(true); this.tell(); this.wake();
   }
-  private tell() { const s = this.tour!.shots[this.tour!.i]!; this.onCaption(`${s.title}\n${s.say}`); this.voice.say(s.say, this.online); }
+  private tell() { const s = this.tour!.shots[this.tour!.i]!; this.onCaption(`${s.title}\n${s.say}`); this.voice.say(s.name); }
   /** Turns the tour's voice on or off. The words stay on screen either way. */
   setVoice(on: boolean) { this.voice.on = on; if (!on) this.voice.stop(); }
 

@@ -93,3 +93,10 @@ A running record of what we discuss, decide, and still need to answer.
 - **Town tour** now explains the whole project aloud in nine scenes, with subtitles and a mute button. It lasts about a minute and a half. Script: `docs/tour-script.md`.
 - Decision: use the browser's free built-in speech. The script holds totals only, and outside demo mode only voices on the computer are used, so no customer data leaves.
 - Heard end to end in Chrome on Windows. Other browsers were not tried.
+
+## 2026-12-21: A more natural voice for the tour
+
+- Replaced the browser's robotic voice with nine recorded clips made by Kokoro, a free open speech model run on our own PC. Every browser now plays the same voice, and nothing is sent to a speech service.
+- Spoken lines no longer hold numbers. Live numbers are in the titles.
+- The tour clock follows real time, so a slow window can't hold it back.
+- Only server change: `.mp3` files are served with the right type.
