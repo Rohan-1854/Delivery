@@ -21,8 +21,9 @@ every(30_000, 'chase', () => engine.chase());
 if (poller) {
   every(cfg.pollSeconds * 1000, 'poll', () => poller.poll());
   every(5_000, 'contact', () => poller.contact());
-  if (process.env.PUBLIC_URL) {
-    tenants.get(poller.tenant).registerWebhook(process.env.PUBLIC_URL.replace(/\/$/, '') + webhookPath).catch(() => app.log.warn('webhook not registered, polling continues'));
+  const publicUrl = process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL; // Render sets the second one itself.
+  if (publicUrl) {
+    tenants.get(poller.tenant).registerWebhook(publicUrl.replace(/\/$/, '') + webhookPath).catch(() => app.log.warn('webhook not registered, polling continues'));
   }
 } else app.log.warn('TMS_API_KEY is not set: no pilot feed');
 if (cfg.opsPasswordGenerated) console.log(`\nOps console password for this run: ${cfg.opsPassword}\nSet OPS_PASSWORD to keep it.\n`);

@@ -15,11 +15,7 @@ services:
         value: "true"
       - key: APP_SECRET
         generateValue: true
+      # Render makes this up. Read it under the service's Environment tab.
       - key: OPS_PASSWORD
-        sync: false
-      - key: TMS_API_KEY
-        sync: false
-      - key: ANTHROPIC_API_KEY
-        sync: false
-      - key: PUBLIC_URL
-        sync: false
+        generateValue: true
+      # Add TMS_API_KEY and ANTHROPIC_API_KEY in that tab when you have them. The app runs without both.

@@ -91,7 +91,7 @@ APP_URL=https://your-app TMS_URL=https://the-sandbox node eval/sandbox.ts   # te
 The 300 samples belong to the organisers and carry no licence, so they aren't in this repo. Copy `sample_conversations.jsonl` from the pilot pack into `eval/data/`. Without it, `npm run eval` runs only our harder set.
 
 ## Deploy
-[`render.yaml`](render.yaml) sets up one always-on Render service with a disk. Create a Blueprint from this repo and fill in `OPS_PASSWORD` and `TMS_API_KEY`. `ANTHROPIC_API_KEY` is optional. Set `PUBLIC_URL` once you know the address. All settings are in [`.env.example`](.env.example).
+[`render.yaml`](render.yaml) sets up one always-on Render service with a disk. Create a Blueprint from this repo. Render generates `OPS_PASSWORD`; read it in the service's Environment tab, and add `TMS_API_KEY` and `ANTHROPIC_API_KEY` there when you have them. All settings are in [`.env.example`](.env.example).
 
 Run one instance only: the queue and rate limiter live in that process.
 
