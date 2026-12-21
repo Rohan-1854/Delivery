@@ -19,3 +19,12 @@ A running record of what we discuss, decide, and still need to answer.
 1. Agree on the problem statement.
 2. Research the problem, who has it, and existing solutions.
 3. Write up the proposed approach and build plan.
+
+## 2026-12-21: Problem statement and plan
+
+- Hackathon: India AI Open, Round 2, FDE Build. Solo. Due 24 Dec 2026.
+- Problem: rescue failed cash-on-delivery shipments for Dellivery with a multilingual chat agent and TMS write-back.
+- Researched the pilot pack, costs and hosting. Plan is in `docs/plan.md`.
+- Blocker: the TMS sandbox hostname does not resolve.
+
+**Approved:** plan and architecture in `docs/plan.md`. Build started.
