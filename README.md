@@ -91,7 +91,9 @@ APP_URL=https://your-app TMS_URL=https://the-sandbox node eval/sandbox.ts   # te
 The 300 samples belong to the organisers and carry no licence, so they aren't in this repo. Copy `sample_conversations.jsonl` from the pilot pack into `eval/data/`. Without it, `npm run eval` runs only our harder set.
 
 ## Deploy
-[`render.yaml`](render.yaml) sets up one always-on Render service with a disk. Create a Blueprint from this repo. Render generates `OPS_PASSWORD`; read it in the service's Environment tab, and add `TMS_API_KEY` and `ANTHROPIC_API_KEY` there when you have them. All settings are in [`.env.example`](.env.example).
+[`render.yaml`](render.yaml) sets up one free Render service. Create a Blueprint from this repo. Render generates `OPS_PASSWORD`; read it in the service's Environment tab, and add `TMS_API_KEY` and `ANTHROPIC_API_KEY` there when you have them. All settings are in [`.env.example`](.env.example).
+
+**The free plan is for the demo only.** It sleeps after 15 minutes without traffic, so the next request is slow, and it loses its database when it sleeps or restarts. Chats and unsent TMS writes go with it. Bookings the TMS already accepted are safe, because the idempotency keys come from the NDR, not the database. A real pilot needs the paid plan with a disk; the two lines to change are in `render.yaml`.
 
 Run one instance only: the queue and rate limiter live in that process.
 

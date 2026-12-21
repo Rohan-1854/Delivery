@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t app .
-      - run: docker run -d --name app -p 8080:8080 -v "$RUNNER_TEMP/data:/data" -e OPS_PASSWORD=ci -e APP_SECRET=ci -e EVAL_HOOKS=true app
+      - run: docker run -d --name app -p 8080:8080 -e OPS_PASSWORD=ci -e APP_SECRET=ci -e EVAL_HOOKS=true app
       - run: curl --retry 10 --retry-delay 1 --retry-all-errors -fsS localhost:8080/health && curl -fsS localhost:8080/ | grep -q '<div id="root"'
       - if: failure()
         run: docker logs app

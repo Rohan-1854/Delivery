@@ -1,15 +1,13 @@
-# One always-on instance with a disk. The free plan sleeps and loses its files, which would break reminders and the outbox.
+# Free demo hosting. It sleeps after 15 minutes without traffic and loses its database when it sleeps or restarts.
+# For a real pilot, use "plan: starter" and add a disk, so reminders and unsent TMS writes survive:
+#   disk: { name: data, mountPath: /data, sizeGB: 1 }
 services:
   - type: web
     name: dellivery-ndr-rescue
     runtime: docker
-    plan: starter
+    plan: free
     region: singapore
     healthCheckPath: /health
-    disk:
-      name: data
-      mountPath: /data
-      sizeGB: 1
     envVars:
       - key: EVAL_HOOKS
         value: "true"
