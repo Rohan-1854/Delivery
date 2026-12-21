@@ -492,7 +492,7 @@ export class Town {
     if (this.slow > 30 && this.every < 4) { this.every = 4; this.slow = 0; }
     else if (this.slow > 45 && this.glowing && this.film) { this.glowing = false; this.slow = 0; }
     else if (this.slow > 45 && this.ratio > 0.65) { this.ratio = Math.max(0.65, this.ratio * 0.78); this.slow = 0; this.renderer.setPixelRatio(this.ratio); this.composer.setPixelRatio(this.ratio); this.resize(); }
-    this.time.value += dt; this.life.tick(dt, this.time.value); this.acts = this.acts.filter((a) => a(dt)); this.guide(dt); this.drive(dt); this.step(now, dt); this.schedule();
+    this.time.value += dt; this.life.tick(dt, this.time.value); this.acts = this.acts.filter((a) => a(dt)); this.guide(Math.min(1, gap / 1000)); this.drive(dt); this.step(now, dt); this.schedule();
   };
 
   private guide(dt: number) {
