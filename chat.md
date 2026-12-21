@@ -80,3 +80,10 @@ A running record of what we discuss, decide, and still need to answer.
 - Added people, auto-rickshaws, birds, clouds, boats, a chai stall, fairy lights, headlight beams, a moon and stars, plus plants, cooling units and dishes on houses. This is scenery only and stands for no customer.
 - The soft glow runs only during films, and turns itself off on slow computers.
 - No server code changed.
+
+## 2026-12-21: Final version for submission
+
+- The design is final. The live site runs this version on the free plan.
+- Last check: types clean, 41 of 41 tests, 300 of 300 samples, 87 of 87 harder conversations, 0 duplicate writes.
+- The live site is healthy and its console data needs a password. No keys or passwords were found in the repo.
+- Still open: the hosted sandbox was unreachable again, so the live run against it (`eval/sandbox.ts`) is waiting on the organisers.
