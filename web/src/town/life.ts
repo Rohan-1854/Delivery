@@ -26,7 +26,7 @@ export function person(seed: number): Person {
   root.add(mesh(merge(body), solid));
   const limb = (x: number, y: number, len: number, rad: number, a: string, b: string) => {
     const m = mesh(merge([tube(rad, len, 0, -len / 2, 0, a, rad, 8), paint(new THREE.SphereGeometry(rad * 1.25, 8, 6).translate(0, -len, 0.01), b)]), solid);
-    m.position.set(x, y, 0); root.add(m); return m;
+    m.position.set(x, y, 0); m.castShadow = false; root.add(m); return m;
   };
   const legs = [limb(-0.065, 0.5, 0.46, 0.05, low, '#2a2320'), limb(0.065, 0.5, 0.46, 0.05, low, '#2a2320')];
   const arms = [limb(-0.165, 0.8, 0.32, 0.036, top, skin), limb(0.165, 0.8, 0.32, 0.036, top, skin)];

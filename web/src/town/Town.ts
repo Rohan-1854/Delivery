@@ -74,6 +74,8 @@ export class Town {
   private acts: ((dt: number) => boolean)[] = [];
   private composer!: EffectComposer;
   private glowing = true;
+  private beat = 0;
+  private every = 2;
   private entered = false;
   private known = false;
   private gone = false;
@@ -94,6 +96,7 @@ export class Town {
     box.append(r.domElement, this.label);
     const sprite = (k: 'waiting' | 'desk' | 'booked') => new THREE.SpriteMaterial({ map: pin(k), depthTest: false, toneMapped: false, fog: false });
     this.pins = { waiting: sprite('waiting'), desk: sprite('desk'), booked: sprite('booked') };
+    this.renderer.shadowMap.autoUpdate = false;
     this.lights(); this.life = new Life(this.scene, this.glowMap, this.sky.lamps, this.land()); this.life.tick(0, 0); this.traffic();
     // Bright things, such as windows and lamps, get a soft glow.
     this.composer = new EffectComposer(r, new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.HalfFloatType }));
@@ -475,9 +478,10 @@ export class Town {
     const gap = this.last ? now - this.last : 16, dt = Math.min(0.05, gap / 1000);
     this.last = now;
     // Slow computers get fewer pixels rather than a jerky picture.
-    this.slow = gap > 34 && gap < 400 ? this.slow + 1 : Math.max(0, this.slow - 0.5);
-    if (this.slow > 45 && this.glowing && this.film) { this.glowing = false; this.slow = 0; }
-    else if (this.slow > 45 && this.ratio > 0.8) { this.ratio = Math.max(0.8, this.ratio * 0.78); this.slow = 0; this.renderer.setPixelRatio(this.ratio); this.composer.setPixelRatio(this.ratio); this.resize(); }
+    this.slow = gap > 24 && gap < 400 ? this.slow + 1 : Math.max(0, this.slow - 0.5);
+    if (this.slow > 30 && this.every < 4) { this.every = 4; this.slow = 0; }
+    else if (this.slow > 45 && this.glowing && this.film) { this.glowing = false; this.slow = 0; }
+    else if (this.slow > 45 && this.ratio > 0.65) { this.ratio = Math.max(0.65, this.ratio * 0.78); this.slow = 0; this.renderer.setPixelRatio(this.ratio); this.composer.setPixelRatio(this.ratio); this.resize(); }
     this.time.value += dt; this.life.tick(dt, this.time.value); this.acts = this.acts.filter((a) => a(dt)); this.guide(dt); this.drive(dt); this.step(now, dt); this.schedule();
   };
 
@@ -507,6 +511,8 @@ export class Town {
       h.pin.scale.set(s * 0.85, s, 1); h.pin.visible = h.row.kind !== 'closed' && (!this.film || !!this.tour || this.chase?.to === h);
       h.pin.position.y = h.height + (h.row.kind === 'desk' && !this.still ? Math.abs(Math.sin(now / 420)) * 0.35 : 0);
     }
+    // Shadows are the dearest part of a frame and nobody sees them skip one.
+    this.renderer.shadowMap.needsUpdate = this.still || this.beat++ % this.every === 0;
     this.tag(); if (this.glowing && this.film) this.composer.render(dt); else this.renderer.render(this.scene, this.camera);
   }
 
