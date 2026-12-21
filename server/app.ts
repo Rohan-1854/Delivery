@@ -12,7 +12,7 @@ import { maskDigits } from './pii.ts';
 import { Poller } from './poller.ts';
 import { ALL_ACTIONS, Store, Tenants, type BrandConfig, type Conversation } from './store.ts';
 import { TmsError } from './tms/client.ts';
-import { LANGS, type Action, type Lang } from './types.ts';
+import { LANGS, type Action, type Lang, type TmsShipment } from './types.ts';
 
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const same = (a: string, b: string) => crypto.timingSafeEqual(crypto.createHash('sha256').update(a).digest(), crypto.createHash('sha256').update(b).digest());
@@ -57,8 +57,13 @@ export function buildApp(cfg: Config, deps: { now?: () => number; llm?: LlmReade
       if (typeof awb !== 'string' || typeof key !== 'string' || !awb || !key) return reply.code(400).send({ error: 'awb and tms_api_key are required' });
       const tenant = tenants.open(key, 'eval');
       const client = tenants.get(tenant);
-      const [ndr, shipment] = await Promise.all([client.ndrByAwb(awb), client.shipment(awb).catch((e: TmsError) => { if (e.status === 404) return null; throw e; })]);
-      if (!ndr || !shipment) return reply.code(404).send({ error: 'No NDR for this AWB' });
+      const ndr = await client.ndrByAwb(awb);
+      if (!ndr) return reply.code(404).send({ error: 'No NDR for this AWB' });
+      // The shipment read catches opt-outs and bookings made elsewhere. When many chats share one key it would make customers wait
+      // for the 30/min limit, so an open NDR skips it. The TMS still refuses writes after an opt-out, and we then go silent.
+      const shipment: TmsShipment = ndr.status === 'open' && client.spareCalls() < 12
+        ? { awb, status: 'NDR', payment_mode: ndr.payment_mode, address: ndr.address, next_attempt: null, opted_out: false }
+        : await client.shipment(awb);
       const c = engine.start(tenant, ndr, shipment, 'eval');
       return reply.code(201).send({ conversation_id: c.id, ...texts(store.messages(c.id).filter((m) => m.sender !== 'customer').map((m) => m.text)) });
     });

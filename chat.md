@@ -28,3 +28,19 @@ A running record of what we discuss, decide, and still need to answer.
 - Blocker: the TMS sandbox hostname does not resolve.
 
 **Approved:** plan and architecture in `docs/plan.md`. Build started.
+
+## 2026-12-21: First full build
+
+**Done**
+- TMS client, conversation engine, write queue, eval hooks, ops console, customer chat, tests and eval.
+- Discovery note, README, Docker and Render setup, CI.
+- Checked the console and chat in a browser at desktop and phone width.
+
+**Not tested yet**
+- The hosted TMS sandbox: its hostname still does not resolve.
+- The AI fallback with a real key.
+
+**Next**
+1. Deploy to Render.
+2. Run `eval/sandbox.ts` once the sandbox is back.
+3. Run the eval with the AI fallback.

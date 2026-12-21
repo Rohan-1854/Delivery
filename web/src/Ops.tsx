@@ -88,7 +88,7 @@ function Desk({ onSignedOut }: { onSignedOut: () => void }) {
         <h1>NDR desk</h1>
         <p className={m?.feed?.lastError ? 'feed bad' : 'feed'}>
           {!m ? '' : !m.feed ? 'TMS feed not connected' : m.feed.lastError ? `TMS problem: ${m.feed.lastError}` : m.feed.lastSync ? `TMS synced ${ago(m.feed.lastSync)} · ${m.feed.openInTms.toLocaleString('en-IN')} open` : 'Reading the TMS feed…'}
-          {!!m?.unsentWrites && ` · ${m.unsentWrites} updates waiting for the TMS`}
+          {!!m?.unsentWrites && ` · Updates waiting for the TMS: ${m.unsentWrites}`}
         </p>
         <button onClick={() => setPanel('brands')}>Brand rules</button>
         <button onClick={() => setPanel('demo')}>New test delivery</button>
@@ -96,7 +96,7 @@ function Desk({ onSignedOut }: { onSignedOut: () => void }) {
 
       <section className="metrics" aria-label="Metrics">
         <Metric label="Contacted" value={m?.contacted ?? '–'} note={m ? `${m.replied} replied` : ''} />
-        <Metric label="Resolved" value={m?.resolved ?? '–'} note={m ? `${m.returned} returns, ${m.optedOut} opted out` : ''} />
+        <Metric label="Resolved" value={m?.resolved ?? '–'} note={m ? `Returned ${m.returned}, opted out ${m.optedOut}` : ''} />
         <Metric label="Rescued" value={m?.rescuedPct == null ? '–' : `${m.rescuedPct.toFixed(0)}%`} note={m ? `${m.rescued} shipments` : ''} strong />
         <Metric label="Median time to resolve" value={duration(m?.medianResolveMs ?? null)} note="from first message" />
         <Metric label="Cost per rescue" value={m?.inrPerRescue == null ? '–' : `₹${m.inrPerRescue.toFixed(2)}`} note={m ? `AI ₹${m.llmInr.toFixed(2)}, messages ₹${m.messagingInr.toFixed(2)} (estimate)` : ''} />
@@ -206,7 +206,7 @@ function Conversation({ id, onClose, onChange }: { id: string; onClose: () => vo
           <dt>Failure</dt><dd>{d.ndr.courier_remark || REASONS[c.reason]} (attempt {d.ndr.attempt_no})</dd>
         </dl>
         {!!d.writes.length && <><h3>TMS updates</h3><ul className="writes">{d.writes.map((w) => (
-          <li key={w.action}><strong>{ACTIONS[w.action]}</strong> {w.body.date ? `${w.body.date}, ${w.body.slot}` : w.body.line1 ? `${w.body.line1}, ${w.body.pincode}` : ''}<small>{w.status === 'done' ? `Saved${w.attempts > 1 ? ` after ${w.attempts} tries` : ''}` : `Waiting for the TMS, ${w.attempts} tries`}{w.actor === 'ops' ? ', by desk' : ''}</small></li>
+          <li key={w.action}><strong>{ACTIONS[w.action]}</strong> {w.body.date ? `${w.body.date}, ${w.body.slot}` : w.body.line1 ? `${w.body.line1}, ${w.body.pincode}` : ''}<small>{w.status === 'done' ? `Saved${w.attempts > 1 ? ` after ${w.attempts} tries` : ''}` : 'Waiting for the TMS'}{w.actor === 'ops' ? ', by desk' : ''}</small></li>
         ))}</ul></>}
         <h3>Timeline</h3>
         <ol className="timeline">{d.timeline.map((t, i) => <li key={i}><time>{when(t.at)}</time><span>{EVENTS[t.type] ?? t.type}</span>{t.detail && <small>{REASONS[t.detail] ?? t.detail}</small>}</li>)}</ol>

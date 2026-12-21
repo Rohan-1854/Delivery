@@ -1,6 +1,8 @@
 node_modules/
 dist/
+# The database, and the organiser's unlicensed samples in eval/data
 data/
+private/
 .env
 .env.*
 !.env.example

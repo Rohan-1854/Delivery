@@ -14,7 +14,8 @@ import { FRIDAY, MONDAY, world } from '../tests/helpers.ts';
 import { HARD } from './hard.ts';
 
 interface Sample { conversation_id: string; reason_code: string; language: 'en' | 'hinglish' | 'hi' | 'ta'; city: string; brand: string; customer_turns: string[]; gold: Record<string, any> }
-const samples = fs.readFileSync(path.join(import.meta.dirname, 'data/sample_conversations.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Sample);
+const file = path.join(import.meta.dirname, 'data/sample_conversations.jsonl');
+const samples = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Sample) : [];
 const llm = process.argv.includes('--llm') ? createLlmReader(loadConfig()) : null;
 if (process.argv.includes('--llm') && !llm) { console.error('Set ANTHROPIC_API_KEY to use --llm.'); process.exit(1); }
 
@@ -83,7 +84,7 @@ const pct = (ok: number, n: number) => `${ok}/${n} (${((100 * ok) / n).toFixed(1
 const total = Object.values(score).reduce((a, b) => ({ ok: a.ok + b.ok, n: a.n + b.n }), { ok: 0, n: 0 });
 console.log(`Mode: ${llm ? 'rules + LLM' : 'local rules only'}\n`);
 for (const [k, v] of Object.entries(score).sort()) console.log(`  ${k.padEnd(16)} ${pct(v.ok, v.n)}`);
-console.log(`\nSample conversations: ${pct(total.ok, total.n)}`);
+console.log(`\nSample conversations: ${total.n ? pct(total.ok, total.n) : 'SKIPPED. Copy sample_conversations.jsonl from the pilot pack into eval/data/.'}`);
 console.log(`Harder set:           ${pct(hardOk, HARD.length)}`);
 const doubles = [monday!, friday!].flatMap((w) => { const keys = w.tms.writes.map((x) => `${x.awb}:${x.action}`); return keys.filter((k, i) => keys.indexOf(k) !== i); });
 console.log(`Duplicate TMS writes: ${doubles.length} (first response of every write was lost)`);

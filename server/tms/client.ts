@@ -32,6 +32,12 @@ export class RateLimiter {
   take(lane: Lane): Promise<void> {
     return new Promise((resolve) => { this.queues[lane].push(resolve); this.pump(); });
   }
+  /** Calls left in the current window. */
+  spare() {
+    const now = Date.now();
+    if (this.pausedUntil > now) return 0;
+    return this.rpm - this.sent.filter((s) => now - s.at < this.windowMs).length - this.queues.customer.length;
+  }
   pause(ms: number) { this.pausedUntil = Math.max(this.pausedUntil, Date.now() + ms); }
 
   private pump() {
@@ -70,6 +76,8 @@ export class TmsClient {
     this.o = { timeoutMs: 10_000, maxAttempts: 5, baseDelayMs: 300, ...o };
     this.limiter = new RateLimiter(o.rpm, o.backgroundRpm);
   }
+
+  spareCalls() { return this.limiter.spare(); }
 
   /** One HTTP attempt. */
   private async once<T>(method: string, path: string, body: unknown, lane: Lane, idemKey?: string): Promise<T> {

@@ -71,11 +71,12 @@ export class FakeTms {
       res.writeHead(status, { 'content-type': 'application/json', ...headers }).end(JSON.stringify(body));
     };
     const fail = (status: number, code: string, headers = {}) => send(status, { error: { code, message: code } }, headers);
+    if (url.pathname === '/v1/sandbox/tenants') return send(201, { api_key: `fake_${Date.now()}_${this.requests.length}` });
     if (!req.headers.authorization) return fail(401, 'UNAUTHORIZED');
-    const recent = this.requests.filter((r) => Date.now() - r.at < 60_000 && r.status !== 429).length;
-    if (this.options.rpm && recent >= this.options.rpm) return fail(429, 'RATE_LIMITED', { 'retry-after': '1' });
+    const recent = this.requests.filter((r) => Date.now() - r.at < 60_000 && r.status !== 429 && !r.path.startsWith('/v1/sandbox/')).length;
+    if (this.options.rpm && !url.pathname.startsWith('/v1/sandbox/') && recent >= this.options.rpm) return fail(429, 'RATE_LIMITED', { 'retry-after': '1' });
     const body = raw ? JSON.parse(raw) : {};
-    if (req.method === 'GET' && Math.random() < (this.options.readFailRate ?? 0)) return fail(500, 'INTERNAL');
+    if (req.method === 'GET' && !url.pathname.startsWith('/v1/sandbox/') && Math.random() < (this.options.readFailRate ?? 0)) return fail(500, 'INTERNAL');
 
     if (url.pathname === '/v1/ndr') {
       const awb = url.searchParams.get('awb');
@@ -86,8 +87,11 @@ export class FakeTms {
     }
     if (url.pathname === '/v1/webhooks') return send(200, body);
     if (url.pathname === '/v1/sandbox/ndr') {
-      return send(201, this.add({ reason_code: body.reason_code, language: body.language, awb: `DLVS${Date.now()}`, ndr_id: `NDRS${Date.now()}` }));
+      return send(201, this.add({ reason_code: body.reason_code, language: body.language, awb: `DLVS${this.seq + 1}`, ndr_id: `NDRS${this.seq + 1}` }));
     }
+    if (url.pathname === '/v1/sandbox/failure-mode') { this.options.loseWriteResponses = body.mode === 'write-500-after-apply' ? 1 : 0; return send(200, body); }
+    const audited = url.pathname.match(/^\/v1\/sandbox\/audit\/(\w+)$/)?.[1];
+    if (audited) return send(200, { awb: audited, writes: this.writesFor(audited).map((w) => ({ action: w.action, body: w.body, idem_key: w.key })) });
     const pin = url.pathname.match(/^\/v1\/pincodes\/(\d+)$/)?.[1];
     if (pin) return send(200, { pincode: pin, valid: pin.length === 6, serviceable: this.serviceable(pin) });
     const m = url.pathname.match(/^\/v1\/shipments\/(\w+)(?:\/([\w-]+))?$/);

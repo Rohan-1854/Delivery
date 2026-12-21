@@ -1,0 +1,102 @@
+# Dellivery NDR rescue
+
+When a cash-on-delivery parcel can't be delivered, this agent messages the customer in their language, agrees on a fix, writes it to Dellivery's TMS exactly once, and shows the ops desk everything.
+
+Built for India AI Open, Round 2 (FDE Build). Start with the [discovery note](docs/discovery.md).
+
+> **Status, 21 Dec 2026:** the hosted TMS sandbox has had no DNS record all day, so nothing here has run against it yet. All results below come from our own fake TMS in [`fake-tms/`](fake-tms/server.ts). The AI fallback has only been tested with stubs.
+
+## Run it
+You need Node 24 or newer.
+
+```sh
+npm ci
+npm run build
+npm run fake-tms                       # terminal 1: a local TMS with 120 failed deliveries
+```
+```sh
+cp .env.example .env                   # terminal 2: set TMS_URL=http://127.0.0.1:9090, TMS_API_KEY=local, OPS_PASSWORD
+npm run dev
+```
+
+Open http://localhost:8080 for the ops console. **New test delivery** creates a customer you can chat as.
+
+## How it works
+
+```mermaid
+flowchart LR
+  TMS[(Dellivery TMS)] -->|poll every minute, plus webhook| Feed[Feed reader]
+  Feed --> DB[(SQLite)]
+  DB --> Engine[Conversation engine]
+  Customer[Customer web chat] <--> Engine
+  Judge[Eval hooks] <--> Engine
+  Engine --> Rules[Local rules]
+  Rules -->|unsure, masked text only| LLM[Claude Haiku 5.5]
+  Engine -->|confirmed outcome| Outbox[Outbox]
+  Outbox -->|same key on every retry| TMS
+  DB <--> Console[Ops console]
+```
+
+**The AI never decides or writes.** Local rules read each message first. If they're unsure, the AI picks a label from a fixed list. Code checks the dates, pincodes and brand rules, and every reply is a reviewed template. So the agent can't promise a refund.
+
+**Nothing is written twice.** A confirmed outcome is saved with its idempotency key before it is sent. A timeout, a 500 or a restart retries with that same key. A database rule allows one live re-attempt or return per NDR. Changes after a booking go to a person.
+
+**Private data stays here.** Names, phones and addresses are masked before any AI call. Messages that may contain an address are never sent to the AI. Logs hold no message text and no TMS keys.
+
+**STOP always wins.** It is checked first, cancels unsent writes, records the opt-out in the TMS, and silences the chat.
+
+| Folder | What is in it |
+|---|---|
+| `server/tms` | TMS client: rate limit, retries, `Retry-After`, pages, idempotency keys |
+| `server/engine.ts` | Conversation flow, takeover, reminder |
+| `server/outbox.ts` | Queue of TMS writes |
+| `server/nlu` | Local rules, address reader, AI fallback |
+| `server/templates.ts` | Every sentence the agent can say, in four languages |
+| `web` | Ops console and customer chat |
+| `fake-tms` | Our own TMS stand-in, with failures you can switch on |
+
+## Test endpoints
+Set `EVAL_HOOKS=true`. They use the same engine as real chats.
+
+```sh
+curl -X POST $APP/api/eval/conversations -H 'content-type: application/json' \
+  -d '{"awb":"...","tms_api_key":"..."}'
+curl -X POST $APP/api/eval/conversations/$ID/messages -H 'content-type: application/json' \
+  -d '{"text":"kal shaam ko bhej do"}'
+```
+
+The second call answers after the TMS write is settled. If the TMS takes longer than 20 seconds, the agent says it is still saving and the queue carries on.
+
+## Results
+| Check | Result (21 Dec, local rules, no AI) |
+|---|---|
+| Automated tests | 32 of 32 |
+| Organiser's sample conversations | 300 of 300 |
+| Our harder conversations | 87 of 87 |
+| Duplicate TMS writes, first response to every write lost | 0 |
+| Cost per rescued shipment | about ₹0.68, messages only |
+
+- **These scores flatter us.** We wrote the rules while reading the samples, and wrote the harder set ourselves, adding cases as we found and fixed failures. Expect lower accuracy on real customers.
+- **The cost is an estimate:** ₹0.145 per WhatsApp message, ₹90 per dollar, no AI calls, and customers who behave like the samples.
+
+```sh
+npm test
+npm run eval                 # add -- --llm to include the AI fallback
+APP_URL=https://your-app TMS_URL=https://the-sandbox node eval/sandbox.ts   # ten live conversations
+```
+
+The 300 samples belong to the organisers and carry no licence, so they aren't in this repo. Copy `sample_conversations.jsonl` from the pilot pack into `eval/data/`. Without it, `npm run eval` runs only our harder set.
+
+## Deploy
+[`render.yaml`](render.yaml) sets up one always-on Render service with a disk. Create a Blueprint from this repo and fill in `OPS_PASSWORD` and `TMS_API_KEY`. `ANTHROPIC_API_KEY` is optional. Set `PUBLIC_URL` once you know the address. All settings are in [`.env.example`](.env.example).
+
+Run one instance only: the queue and rate limiter live in that process.
+
+## Assumptions and limits
+- **Slot hours:** slots end at 12:00, 16:00 and 20:00 IST. The brief doesn't say.
+- **STOP:** for pilot customers it covers every shipment on that phone number. For test-endpoint and demo chats it covers only that shipment, because sandbox test deliveries share one phone number.
+- **Old NDRs:** the first start contacts at most 100 from the backlog (`BACKLOG_CONTACTS`). New ones are always contacted.
+- **"Rescued"** means the customer confirmed and the TMS accepted. It doesn't mean delivered.
+- **Chat links** are shown in the console, not sent. A real pilot needs WhatsApp for that.
+- **Hindi and Tamil wording** needs a review by native speakers before real use.
+- **One shared console password.** Real use needs a login per person.
