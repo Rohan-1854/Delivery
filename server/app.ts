@@ -101,28 +101,42 @@ export function buildApp(cfg: Config, deps: { now?: () => number; llm?: LlmReade
   });
 
   /* ---------- ops desk ---------- */
-  const sign = (exp: string) => crypto.createHmac('sha256', cfg.appSecret).update(`ops:${exp}`).digest('base64url');
-  const signedIn = (req: FastifyRequest) => {
-    const v = /(?:^|;\s*)ops=(\d+)\.([\w-]+)/.exec(req.headers.cookie ?? '');
-    return !!v && Number(v[1]) > Date.now() && same(v[2]!, sign(v[1]!));
+  // A session is "<expiry>" for the desk, or "guest-<expiry>" for a visitor to the demo. The signature covers both parts.
+  const sign = (session: string) => crypto.createHmac('sha256', cfg.appSecret).update(`ops:${session}`).digest('base64url');
+  const role = (req: FastifyRequest): 'desk' | 'guest' | null => {
+    const v = /(?:^|;\s*)ops=((guest-)?(\d+))\.([\w-]+)/.exec(req.headers.cookie ?? '');
+    if (!v || Number(v[3]) <= Date.now() || !same(v[4]!, sign(v[1]!))) return null;
+    return !v[2] ? 'desk' : cfg.demo ? 'guest' : null;
   };
+  const startSession = (req: FastifyRequest, reply: FastifyReply, prefix: '' | 'guest-') => {
+    const session = `${prefix}${Date.now() + 12 * 3_600_000}`;
+    const secure = req.protocol === 'https' ? '; Secure' : '';
+    return reply.header('set-cookie', `ops=${session}.${sign(session)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200${secure}`).send({ ok: true });
+  };
+  app.get('/api/ops/access', async () => ({ guest: cfg.demo }));
+  /** Demo mode only: anyone may open the console, because its customers are made up. */
+  app.post('/api/ops/guest', async (req, reply) => cfg.demo ? startSession(req, reply, 'guest-') : reply.code(404).send({ error: 'Not found' }));
   app.post<{ Body: { password?: string } }>('/api/ops/login', async (req, reply) => {
     if (tooMany(`login:${req.ip}`, 10)) return reply.code(429).send({ error: 'Too many tries. Wait a minute.' });
     if (typeof req.body?.password !== 'string' || !same(req.body.password, cfg.opsPassword)) return reply.code(401).send({ error: 'Wrong password.' });
-    const exp = String(Date.now() + 12 * 3_600_000);
-    const secure = req.protocol === 'https' ? '; Secure' : '';
-    return reply.header('set-cookie', `ops=${exp}.${sign(exp)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200${secure}`).send({ ok: true });
+    return startSession(req, reply, '');
   });
   app.register(async (ops) => {
-    ops.addHook('onRequest', async (req: FastifyRequest, reply: FastifyReply) => { if (!signedIn(req)) return reply.code(401).send({ error: 'Sign in first.' }); });
+    ops.addHook('onRequest', async (req: FastifyRequest, reply: FastifyReply) => {
+      const who = role(req);
+      if (!who) return reply.code(401).send({ error: 'Sign in first.' });
+      // Guests share this server with the judges' test chats, so they may only touch the demo's own customers.
+      const id = (req.params as { id?: string }).id;
+      if (who === 'guest' && id !== undefined && store.conversation(id)?.tenant !== pilot) return reply.code(404).send({ error: 'No such conversation' });
+    });
 
-    ops.get<{ Querystring: { source?: string } }>('/metrics', async (req) => ({ ...metrics(store, cfg, req.query.source ?? 'pilot'), feed: poller?.status ?? null, demo: cfg.demo, knownNdrs: db.get<{ n: number }>("SELECT count(*) n FROM shipments")!.n }));
+    ops.get<{ Querystring: { source?: string } }>('/metrics', async (req) => ({ ...metrics(store, cfg, role(req) === 'guest' ? 'pilot' : req.query.source ?? 'pilot'), feed: poller?.status ?? null, demo: cfg.demo, guest: role(req) === 'guest', knownNdrs: db.get<{ n: number }>("SELECT count(*) n FROM shipments")!.n }));
     ops.get<{ Querystring: Record<string, string | undefined> }>('/conversations', async (req) => {
       const q = req.query;
       const where = ['1 = 1'];
       const args: string[] = [];
       const add = (sql: string, v: string | undefined) => { if (v) { where.push(sql); args.push(v); } };
-      if (q.source !== 'all') where.push("c.source != 'eval'");
+      if (q.source !== 'all' || role(req) === 'guest') where.push("c.source != 'eval'");
       if (q.view === 'needs_ops') where.push("c.needs_ops IS NOT NULL AND c.mode = 'agent'");
       if (q.view === 'human') where.push("c.mode = 'human'");
       if (q.view === 'active') where.push("c.state IN ('open','confirm') AND c.needs_ops IS NULL AND c.mode = 'agent'");
@@ -173,6 +187,8 @@ export function buildApp(cfg: Config, deps: { now?: () => number; llm?: LlmReade
 
     ops.get('/brands', async () => db.all<{ brand: string }>('SELECT DISTINCT brand FROM shipments ORDER BY brand').map((b) => ({ brand: b.brand, ...store.brand(b.brand) })));
     ops.put<{ Params: { brand: string }; Body: Partial<BrandConfig> }>('/brands/:brand', async (req, reply) => {
+      // Brand rules also steer the judges' test chats, so a visitor must not change them.
+      if (role(req) === 'guest') return reply.code(403).send({ error: 'Brand rules are read-only in the open demo.' });
       const b = req.body ?? {};
       const actions = ALL_ACTIONS.filter((a) => b.actions?.includes(a));
       const languages = LANGS.filter((l: Lang) => b.languages?.includes(l));
@@ -183,6 +199,7 @@ export function buildApp(cfg: Config, deps: { now?: () => number; llm?: LlmReade
     /** Creates a fresh failed delivery in the sandbox and opens the customer side of it. */
     ops.post<{ Body: { reason?: string; language?: string | null } }>('/demo', async (req, reply) => {
       if (!pilot) return reply.code(409).send({ error: 'Set TMS_API_KEY to create sandbox deliveries.' });
+      if (role(req) === 'guest' && tooMany(`demo:${req.ip}`, 10)) return reply.code(429).send({ error: 'Too many test deliveries. Wait a minute.' });
       const ndr = await tenants.get(pilot).sandboxNdr({ reason_code: String(req.body?.reason ?? 'CUSTOMER_NOT_REACHABLE'), language: req.body?.language ?? null });
       const c = engine.start(pilot, ndr, await tenants.get(pilot).shipment(ndr.awb), 'demo');
       return { id: c.id, token: c.token };

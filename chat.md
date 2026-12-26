@@ -106,3 +106,7 @@ A running record of what we discuss, decide, and still need to answer.
 - Made the new sandbox the default address.
 - Ran our app against it through the judges' test endpoints, with "write applied, response lost" switched on: 10 standard and 16 harder conversations, 26 of 26 correct, no duplicate writes.
 - The one miss before the fix: "pay online" → readback → "no wait" → "ok yes switch to online" asked to confirm a second time. A clear yes to the readback the customer just declined now confirms it; a bare "no" still never books. New test added (44 of 44).
+
+## 26 Dec: judges can open the console without a password
+- In demo mode the sign-in screen has an **Open the demo** button. Outside demo mode the password is still required.
+- Guests see only the made-up customers. They can't see the judges' test chats or change brand rules, because those rules also steer the test chats.

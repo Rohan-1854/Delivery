@@ -157,6 +157,7 @@ test('ops routes and customer data need a sign-in', async () => {
   for (const url of ['/api/ops/metrics', '/api/ops/conversations', `/api/ops/conversations/${c.id}`]) assert.equal((await w.get(url)).status, 401);
   assert.equal((await w.get('/api/ops/metrics', { cookie: 'ops=99999999999999.forged' })).status, 401);
   assert.equal((await w.post('/api/ops/login', { password: 'nope' })).status, 401);
+  assert.equal((await w.post('/api/ops/guest', {})).status, 404, 'no guest entry outside demo mode');
   assert.equal((await w.get('/api/ops/metrics', await w.signIn())).status, 200);
   await w.close();
 });

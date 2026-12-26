@@ -10,7 +10,7 @@ interface Metrics {
   needsOps: number; withOps: number; medianResolveMs: number | null; unsentWrites: number; llmInr: number; llmCalls: number; messagingInr: number;
   inrPerRescue: number | null; byReason: { reason: string; contacted: number; rescued: number }[]; knownNdrs: number;
   feed: { lastSync: number; lastError: string; openInTms: number } | null;
-  demo: boolean;
+  demo: boolean; guest: boolean;
 }
 interface Row {
   id: string; awb: string; brand: string; reason: string; lang: string; state: string; mode: string; outcome: string | null; needs_ops: string | null;
@@ -74,18 +74,20 @@ const toTown = (r: Row): TownRow => { const s = statusOf(r); return { id: r.id, 
 function Login({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    try { await api('/api/ops/login', 'POST', { password }); onDone(); } catch (err) { setError((err as Error).message); }
-  };
+  const [guest, setGuest] = useState<boolean | null>(null);
+  useEffect(() => { api<{ guest: boolean }>('/api/ops/access').then((a) => setGuest(a.guest), () => setGuest(false)); }, []);
+  const enter = async (url: string, body?: unknown) => { try { await api(url, 'POST', body); onDone(); } catch (err) { setError((err as Error).message); } };
+  const submit = (e: FormEvent) => { e.preventDefault(); void enter('/api/ops/login', { password }); };
+  if (guest === null) return null;
   return (
     <main className="login">
       <form onSubmit={submit}>
         <h1>NDR desk</h1>
-        <p>Sign in to see every failed delivery and help it home.</p>
-        <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus autoComplete="current-password" /></label>
+        <p>{guest ? 'Try the desk with 20 made-up customers. No password needed.' : 'Sign in to see every failed delivery and help it home.'}</p>
+        {guest && <button type="button" className="primary" autoFocus onClick={() => void enter('/api/ops/guest')}>Open the demo</button>}
+        <label>{guest ? 'Team password' : 'Password'}<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus={!guest} autoComplete="current-password" /></label>
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="primary" disabled={!password}>Sign in</button>
+        <button className={guest ? '' : 'primary'} disabled={!password}>Sign in</button>
       </form>
     </main>
   );
@@ -171,7 +173,7 @@ function Desk({ open, setOpen, onRows, onLine, onPlay, onTour, onSignedOut }: De
             {pick('outcome', 'Any outcome', Object.entries(OUTCOMES))}
             {pick('lang', 'Any language', Object.entries(LANG_NAMES))}
             {pick('brand', 'Any brand', brands.map((b) => [b.brand, b.brand]))}
-            <label className="check"><input type="checkbox" checked={filters.source === 'all'} onChange={(e) => set('source', e.target.checked ? 'all' : '')} />Include automated tests</label>
+            {!m?.guest && <label className="check"><input type="checkbox" checked={filters.source === 'all'} onChange={(e) => set('source', e.target.checked ? 'all' : '')} />Include automated tests</label>}
             </>}
           </div>
           {error && <p className="error" role="alert">{error}</p>}

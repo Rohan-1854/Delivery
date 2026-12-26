@@ -28,5 +28,23 @@ for (const [day, start] of [['Monday', MONDAY], ['Saturday', FRIDAY + 86_400_000
   const r = await built.app.inject({ method: 'POST', url: '/api/eval/conversations', payload: { awb: ndr.awb, tms_api_key: 'judge-key' } });
   assert.equal(r.statusCode, 201);
   assert.ok(real.requests.length > 0);
+
+  // A visitor opens the console without a password, but cannot reach the judges' chats or the rules they run on.
+  const call = async (method: 'GET' | 'POST' | 'PUT', url: string, cookie = '', payload?: object) => {
+    const x = await built.app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
+    return { status: x.statusCode, body: x.json() as any, cookie: String(x.headers['set-cookie']).split(';')[0]! };
+  };
+  assert.equal((await call('GET', '/api/ops/metrics')).status, 401);
+  const guest = (await call('POST', '/api/ops/guest')).cookie, staff = (await call('POST', '/api/ops/login', '', { password: 'x' })).cookie;
+  const evalId = r.json().conversation_id as string;
+  assert.equal((await call('GET', '/api/ops/conversations?source=all', guest)).body.total, 20);
+  assert.equal((await call('GET', '/api/ops/conversations?source=all', staff)).body.total, 21);
+  assert.equal((await call('GET', `/api/ops/conversations/${evalId}`, guest)).status, 404);
+  assert.equal((await call('POST', `/api/ops/conversations/${evalId}/takeover`, guest)).status, 404);
+  assert.equal((await call('GET', `/api/ops/conversations/${evalId}`, staff)).status, 200);
+  assert.equal((await call('PUT', '/api/ops/brands/boAt', guest, { languages: ['en'], actions: [] })).status, 403);
+  assert.equal((await call('GET', '/api/ops/metrics', guest.replace('guest-', ''))).status, 401);
+  const own = rows.length && built.db.get<{ id: string }>("SELECT id FROM conversations WHERE source != 'eval' AND outcome IS NULL AND needs_ops IS NULL")!.id;
+  assert.equal((await call('POST', `/api/ops/conversations/${own}/takeover`, guest)).status, 200);
   await built.app.close(); await demo.tms.stop(); await real.stop(); built.db.close();
 });
