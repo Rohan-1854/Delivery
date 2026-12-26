@@ -6,9 +6,9 @@ Built for India AI Open, Round 2 (FDE Build). Start with the [discovery note](do
 
 **Live app:** https://dellivery-ndr-rescue-tx2y.onrender.com (free hosting, so the first request after a quiet spell can take about a minute)
 
-**What the live app shows:** the console runs in demo mode, with 20 made-up customers and a small TMS built into the app, because the hosted sandbox is down. The agent, TMS client, retries and write queue are the real code. The test endpoints below don't use the demo: they always call the hosted sandbox with the key they are given.
+**What the live app shows:** the console runs in demo mode, with 20 made-up customers and a small TMS built into the app, so anyone can try it without a sandbox key. The agent, TMS client, retries and write queue are the real code. The test endpoints below don't use the demo: they always call the hosted sandbox with the key they are given.
 
-> **Status, 21 Dec 2026:** the hosted TMS sandbox has had no DNS record all day, so nothing here has run against it yet. We tested against the organisers' public [mock TMS](https://github.com/neeraj0786/dellivery-tms-mock) run locally, and our own fake TMS in [`fake-tms/`](fake-tms/server.ts). The AI fallback has only been tested with stubs.
+> **Status, 26 Dec 2026:** checked against the live hosted sandbox (`d2fx6o52qv8n2b`, pilot pack v1.1) through the test endpoints, with its "write applied, response lost" fault switched on: 26 of 26 conversations wrote exactly what was agreed, once, each with an idempotency key. The AI fallback has only been tested with stubs.
 
 ![The ops console over a 3D town, with a coloured road for each failure reason and a house for each customer](docs/console.png)
 
@@ -76,9 +76,10 @@ curl -X POST $APP/api/eval/conversations/$ID/messages -H 'content-type: applicat
 The second call answers after the TMS write is settled. If the TMS takes longer than 20 seconds, the agent says it is still saving and the queue carries on.
 
 ## Results
-| Check | Result (21 Dec, local rules, no AI) |
+| Check | Result (26 Dec, local rules, no AI) |
 |---|---|
-| Automated tests | 43 of 43 |
+| Automated tests | 44 of 44 |
+| **Live hosted sandbox**, through the test endpoints, write responses lost: ten standard plus sixteen harder conversations (mind changes, Sunday, abuse, refund ask, Tamil and Hindi addresses, "my brother ordered it") | **26 of 26**, no duplicate writes |
 | Organiser's sample conversations | 300 of 300 |
 | Our harder conversations | 87 of 87 |
 | Duplicate TMS writes, first response to every write lost | 0 |
@@ -94,6 +95,7 @@ The second call answers after the TMS write is settled. If the TMS takes longer 
 npm test
 npm run eval                 # add -- --llm to include the AI fallback
 APP_URL=https://your-app TMS_URL=https://the-sandbox node eval/sandbox.ts   # ten live conversations
+APP_URL=https://your-app node eval/sandbox-hard.mjs                    # sixteen harder ones
 ```
 
 The 300 samples belong to the organisers and carry no licence, so they aren't in this repo. Copy `sample_conversations.jsonl` from the pilot pack into `eval/data/`. Without it, `npm run eval` runs only our harder set.

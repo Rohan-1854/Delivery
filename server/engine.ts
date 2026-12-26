@@ -212,6 +212,7 @@ export class Engine {
       const kinds = pending.map((p) => p.action);
       if (kinds.includes('reattempt')) { mem.date = undefined; mem.slot = undefined; }
       if (kinds.includes('payment-mode')) mem.prepaid = false;
+      mem.declined = JSON.stringify(pending);
       mem.pending = undefined;
       mem.expecting = kinds.includes('address') ? 'address' : 'slot';
       return [t.whatToChange()];
@@ -294,6 +295,10 @@ export class Engine {
       }
     }
     if (!ready.length) { mem.expecting = 'slot'; return [t.askWhen()]; }
+    // "No wait... ok yes, switch to online": a clear yes to the very readback they just saw is the confirmation.
+    const again = u.confirm === 'yes' && mem.declined === JSON.stringify(ready);
+    mem.declined = undefined;
+    if (again) return this.execute(turn, ready);
     return this.propose(mem, ready, t.confirm(readback));
   }
   private propose(mem: Memory, ready: PendingAction[], text: string): string[] {

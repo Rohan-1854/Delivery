@@ -204,3 +204,14 @@ test('a first sync that breaks halfway does not message the whole backlog', asyn
   assert.equal(w.db.get<{ n: number }>('SELECT count(*) n FROM conversations')!.n, 3);
   await w.close();
 });
+
+test('a clear yes to a readback the customer just declined books it, but a bare no never does', async () => {
+  const w = await world();
+  const a = await w.chat({ reason_code: 'COD_NOT_READY' });
+  for (const t of ['can I pay online instead?', 'no wait', 'ok yes switch to online']) await a.say(t);
+  assert.deepEqual(a.writes().map((x) => x.action), ['payment-mode']);
+  const b = await w.chat();
+  for (const t of ['tomorrow evening', 'no', 'tomorrow morning']) await b.say(t);
+  assert.deepEqual(b.writes(), []);
+  await w.close();
+});

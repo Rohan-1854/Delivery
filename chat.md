@@ -100,3 +100,9 @@ A running record of what we discuss, decide, and still need to answer.
 - Spoken lines no longer hold numbers. Live numbers are in the titles.
 - The tour clock follows real time, so a slow window can't hold it back.
 - Only server change: `.mp3` files are served with the right type.
+
+## 26 Dec: the real sandbox is back
+- The brief now points to a new sandbox (`d2fx6o52qv8n2b`) and pilot pack v1.1. The 300 sample conversations in v1.1 are byte-for-byte the ones we already score, and the brief and kick-off call are unchanged.
+- Made the new sandbox the default address.
+- Ran our app against it through the judges' test endpoints, with "write applied, response lost" switched on: 10 standard and 16 harder conversations, 26 of 26 correct, no duplicate writes.
+- The one miss before the fix: "pay online" → readback → "no wait" → "ok yes switch to online" asked to confirm a second time. A clear yes to the readback the customer just declined now confirms it; a bare "no" still never books. New test added (44 of 44).

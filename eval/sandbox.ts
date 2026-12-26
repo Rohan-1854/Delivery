@@ -4,7 +4,7 @@
  * Creates its own sandbox key and fresh NDRs, turns on "write applied, response lost", then reads the audit log.
  */
 const APP = (process.env.APP_URL ?? 'http://localhost:8080').replace(/\/$/, '');
-const TMS = (process.env.TMS_URL ?? 'https://d1koyi9gmfyw6w.cloudfront.net').replace(/\/$/, '');
+const TMS = (process.env.TMS_URL ?? 'https://d2fx6o52qv8n2b.cloudfront.net').replace(/\/$/, '');
 const post = async (url: string, body: object, key?: string) => {
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) }, body: JSON.stringify(body) });
   const text = await r.text();

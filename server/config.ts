@@ -14,7 +14,7 @@ export function loadConfig() {
   return {
     port: num('PORT', 8080),
     dbPath: process.env.DB_PATH || 'data/ndr.db',
-    tmsUrl: (process.env.TMS_URL || 'https://d1koyi9gmfyw6w.cloudfront.net').replace(/\/$/, ''),
+    tmsUrl: (process.env.TMS_URL || 'https://d2fx6o52qv8n2b.cloudfront.net').replace(/\/$/, ''),
     /** Key for the pilot feed. Without it the app still serves the eval hooks and the console. */
     tmsKey: process.env.TMS_API_KEY || '',
     /** Shows made-up customers from a TMS inside this app. A real TMS_API_KEY turns it off. */

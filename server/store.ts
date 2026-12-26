@@ -14,6 +14,8 @@ export interface Memory {
   date?: string; slot?: Slot; line1?: string; landmark?: string; pincode?: string; city?: string;
   prepaid?: boolean; callFirst?: boolean; fixingAddress?: boolean;
   pending?: PendingAction[]; expecting?: Expecting; strikes?: number; tooFar?: number; badPins?: number; ackSent?: boolean;
+  /** The readback the customer just said no to: saying yes to the same thing again confirms it. */
+  declined?: string;
 }
 
 export interface Conversation {
